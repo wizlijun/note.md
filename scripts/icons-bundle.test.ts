@@ -130,5 +130,12 @@ describe('Multi-platform Vault icon & tray integration', () => {
       expect(html, rel).toContain('id="notemd-bg"')
       expect(html, rel).not.toContain('76.468676')
     }
+
+    expect(readFileSync(join(root, 'tauri-plugin-native-editor/examples/probe/icons/icon.png'))).toEqual(
+      readFileSync(join(root, 'src-tauri/icons/32x32.png')),
+    )
+    const registryPage = readFileSync(join(root, 'plugins-registry/src/page.ts'), 'utf8')
+    expect(registryPage).toContain('#DFE7E2')
+    expect(registryPage).toContain('FAVICON_DATA_URI')
   })
 })

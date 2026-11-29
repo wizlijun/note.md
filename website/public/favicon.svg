@@ -1,17 +1,26 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="4 4 56 56">
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="64 64 896 896">
   <defs>
-    <linearGradient id="bgC" x1="0.25" y1="0" x2="0.75" y2="1">
+    <linearGradient id="bgLight" x1="0.28" y1="0" x2="0.72" y2="1">
       <stop offset="0" stop-color="#DFE7E2"/>
       <stop offset="1" stop-color="#B6C5BC"/>
     </linearGradient>
-    <linearGradient id="boxO" x1="0.2" y1="0" x2="0.8" y2="1">
+    <linearGradient id="orangeBox" x1="0.2" y1="0" x2="0.8" y2="1">
       <stop offset="0" stop-color="#FF993E"/>
       <stop offset="1" stop-color="#ED7522"/>
     </linearGradient>
   </defs>
-  <rect x="4" y="4" width="56" height="56" rx="13" fill="url(#bgC)"/>
-  <rect x="25" y="13" width="22" height="24" rx="2.5" fill="#224463"/>
-  <rect x="17" y="18" width="24" height="20" rx="2" fill="#FFF6E8"/>
-  <path fill="url(#boxO)" fill-rule="evenodd" d="M14 30H50V48Q50 51 47 51H17Q14 51 14 48Z M27 36H37A2 2 0 0 1 37 40H27A2 2 0 0 1 27 36Z"/>
-  <rect x="13.5" y="29.5" width="37" height="3" rx="1" fill="#FFA452"/>
+  <rect x="64" y="64" width="896" height="896" rx="202" fill="url(#bgLight)"/>
+  <g transform="translate(512,512) scale(0.875) translate(-512,-512)">
+    <rect x="220" y="467" width="584" height="235" rx="20" fill="#AB501C"/>
+    <rect x="399" y="190" width="362" height="548" rx="33" fill="#162F49"/>
+    <rect x="408" y="199" width="343" height="528" rx="24" fill="#DBDDCF"/>
+    <rect x="398" y="207" width="350" height="532" rx="23" fill="#264968"/>
+    <path d="M263 667V299q0-15 15-15h289q8 0 14 6l67 68q5 5 5 14v295Z" fill="#FFF5E5"/>
+    <path d="M575 286l75 77h-58q-17 0-17-17Z" fill="#DECFB8"/>
+    <g fill="none" stroke="#77796F" stroke-width="11" stroke-linecap="round">
+      <path d="M320 392h208m-208 31h158"/>
+    </g>
+    <path fill="url(#orangeBox)" fill-rule="evenodd" d="M219 497H805V799Q805 831 773 831H251Q219 831 219 799Z M446 570H578A21 21 0 0 1 578 612H446A21 21 0 0 1 446 570Z"/>
+    <rect x="212" y="482" width="600" height="39" rx="9" fill="#FFA14D"/>
+  </g>
 </svg>

@@ -2894,6 +2894,7 @@ fn build_menu<R: tauri::Runtime>(
     let app_meta = AboutMetadata {
         name: Some("note.md".into()),
         version: Some(env!("CARGO_PKG_VERSION").into()),
+        icon: app.default_window_icon().cloned(),
         ..Default::default()
     };
 

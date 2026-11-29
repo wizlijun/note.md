@@ -11,6 +11,9 @@
 
 const SITE = 'https://notemd.net'
 
+const LOGO_SVG = '<svg width="24" height="24" viewBox="4 4 56 56" aria-hidden="true"><defs><linearGradient id="notemd-bg" x1="0.25" y1="0" x2="0.75" y2="1"><stop offset="0" stop-color="#DFE7E2"/><stop offset="1" stop-color="#B6C5BC"/></linearGradient><linearGradient id="notemd-box" x1="0.2" y1="0" x2="0.8" y2="1"><stop offset="0" stop-color="#FF993E"/><stop offset="1" stop-color="#ED7522"/></linearGradient></defs><rect x="4" y="4" width="56" height="56" rx="13" fill="url(#notemd-bg)"/><rect x="25" y="13" width="22" height="24" rx="2.5" fill="#224463"/><rect x="17" y="18" width="24" height="20" rx="2" fill="#FFF6E8"/><path fill="url(#notemd-box)" fill-rule="evenodd" d="M14 30H50V48Q50 51 47 51H17Q14 51 14 48Z M27 36H37A2 2 0 0 1 37 40H27A2 2 0 0 1 27 36Z"/><rect x="13.5" y="29.5" width="37" height="3" rx="1" fill="#FFA452"/></svg>'
+const FAVICON_DATA_URI = `data:image/svg+xml,${encodeURIComponent(LOGO_SVG.replace('width="24" height="24" ', 'xmlns="http://www.w3.org/2000/svg" ').replace(' aria-hidden="true"', ''))}`
+
 export const PAGE_HTML = `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -27,7 +30,7 @@ export const PAGE_HTML = `<!DOCTYPE html>
 <meta name="twitter:card" content="summary">
 <meta name="twitter:title" content="note.md plugins">
 <meta name="twitter:description" content="Official plugin marketplace for note.md — install plugins and see where to use each one inside the app.">
-<link rel="icon" href="${SITE}/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="${FAVICON_DATA_URI}" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400..900;1,400..900&family=EB+Garamond:ital,wght@0,400..700;1,400..700&family=Courier+Prime:wght@400;700&display=swap" rel="stylesheet">
@@ -102,7 +105,7 @@ main{padding:38px 0 16px}
 </head>
 <body>
 <nav><div class="wrap nav-in">
-<a class="logo" href="${SITE}"><span>note<span class="dot">.</span>md</span></a>
+<a class="logo" href="${SITE}">${LOGO_SVG}<span>note<span class="dot">.</span>md</span></a>
 <div class="nav-links">
 <a href="${SITE}" data-t="nav_home">note.md</a>
 <a href="/" class="on" data-t="nav_plugins">Plugins</a>
