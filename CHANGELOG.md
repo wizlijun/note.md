@@ -7,6 +7,8 @@ For the full commit history, see the git log.
 
 ## Unreleased
 
+## v6.1129.1 — 2026-11-29
+
 - **New Vault storage-box app icon and adaptive menu-bar / system-tray icon across platforms.** macOS (including Dark, Tinted, and Clear appearances), Windows, Linux, iOS, Android, and notemd.net now share the new front-facing storage-box icon. The menu-bar / tray icon switches to a crisp monochrome outline that adapts to light and dark bars while keeping green, yellow, and red status dots for active sync, skipped large files, and sync errors.
 
 ## v6.1120.4 — 2026-11-20
