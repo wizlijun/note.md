@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="bgLight" x1="0.28" y1="0" x2="0.72" y2="1">
+      <stop offset="0" stop-color="#DFE7E2"/>
+      <stop offset="1" stop-color="#B6C5BC"/>
+    </linearGradient>
+    <linearGradient id="orangeBox" x1="0.2" y1="0" x2="0.8" y2="1">
+      <stop offset="0" stop-color="#FF993E"/>
+      <stop offset="1" stop-color="#ED7522"/>
+    </linearGradient>
+    <filter id="softDrop" x="-10%" y="-10%" width="120%" height="125%">
+      <feDropShadow dx="0" dy="10" stdDeviation="12" flood-color="#1E2A24" flood-opacity="0.16"/>
+    </filter>
+    <filter id="docDrop" x="-10%" y="-10%" width="120%" height="120%">
+      <feDropShadow dx="0" dy="6" stdDeviation="8" flood-color="#16221C" flood-opacity="0.14"/>
+    </filter>
+  </defs>
+  <rect width="1024" height="1024" fill="url(#bgLight)"/>
+  <g filter="url(#softDrop)">
+    <rect x="220" y="467" width="584" height="235" rx="20" fill="#AB501C"/>
+    <g>
+      <rect x="399" y="190" width="362" height="548" rx="33" fill="#162F49"/>
+      <rect x="408" y="199" width="343" height="528" rx="24" fill="#DBDDCF"/>
+      <rect x="398" y="207" width="350" height="532" rx="23" fill="#264968"/>
+    </g>
+    <g filter="url(#docDrop)">
+      <path d="M263 667V299q0-15 15-15h289q8 0 14 6l67 68q5 5 5 14v295Z" fill="#FFF5E5"/>
+      <path d="M575 286l75 77h-58q-17 0-17-17Z" fill="#DECFB8"/>
+      <g fill="none" stroke="#77796F" stroke-width="11" stroke-linecap="round">
+        <path d="M320 392h208m-208 31h158"/>
+      </g>
+    </g>
+    <path fill="url(#orangeBox)" fill-rule="evenodd" d="M219 497H805V799Q805 831 773 831H251Q219 831 219 799Z M446 570H578A21 21 0 0 1 578 612H446A21 21 0 0 1 446 570Z"/>
+    <rect x="212" y="482" width="600" height="39" rx="9" fill="#FFA14D"/>
+  </g>
+</svg>

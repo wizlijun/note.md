@@ -56,6 +56,8 @@ pub mod agents_sync;
 #[cfg(not(target_os = "ios"))]
 pub mod notifications;
 #[cfg(not(target_os = "ios"))]
+pub mod tray_icons;
+#[cfg(not(target_os = "ios"))]
 pub mod sotvault;
 #[cfg(not(target_os = "ios"))]
 pub mod project_share;
@@ -1319,17 +1321,9 @@ pub fn refresh_tray_status(app: &tauri::AppHandle) {
     }
 
     if let Some(tray) = app.tray_by_id("main") {
-        let icon = if problem {
-            Image::from_bytes(include_bytes!("../icons/tray-icon-error.png"))
-        } else if has_large {
-            Image::from_bytes(include_bytes!("../icons/tray-icon-warning.png"))
-        } else if active {
-            Image::from_bytes(include_bytes!("../icons/tray-icon-active.png"))
-        } else {
-            Image::from_bytes(include_bytes!("../icons/tray-icon.png"))
-        };
-        if let Ok(img) = icon {
-            let _ = tray.set_icon(Some(img));
+        let (bytes, is_template) = tray_icons::current_tray_icon(problem, has_large, active);
+        if let Ok(img) = Image::from_bytes(bytes) {
+            let _ = tray.set_icon_with_as_template(Some(img), is_template);
         }
         // 图标旁不挂任何附加信息:数字角标(set_title)与 tooltip 都已移除 ——
         // 前者刷新时序不可靠、后者与下拉菜单状态行逐字重复。未读数在「通知 (n)」
@@ -1908,10 +1902,12 @@ pub fn run() {
                     let _ = app.emit("menu-event", event.id().0.as_str());
                 });
 
-                // Persistent menu-bar tray icon. White ✦ sparkle from the
-                // note.md brand glyph (active state adds a green badge).
-                // Left-click toggles main window visibility; right-click shows menu.
-                let tray_icon = Image::from_bytes(include_bytes!("../icons/tray-icon.png"))?;
+                // Persistent menu-bar / system-tray icon: crisp Vault storage-box
+                // outline (18pt @2x template on macOS, dark/light integer-pixel DPI
+                // layers on Windows, 44px on Linux; sync states add a status dot).
+                let (initial_tray_bytes, initial_tray_template) =
+                    tray_icons::current_tray_icon(false, false, false);
+                let tray_icon = Image::from_bytes(initial_tray_bytes)?;
                 let (tray_menu, sync_repo_item, status_item, sync_now_item) = build_tray_menu(&app.handle(), &menu_locale)?;
                 {
                     let tray_item_state = app.state::<TrayRepoItem>();
@@ -1925,7 +1921,7 @@ pub fn run() {
                 let tray_builder = tray_builder.tooltip("note.md");
                 let _tray = tray_builder
                     .icon(tray_icon)
-                    .icon_as_template(false)
+                    .icon_as_template(initial_tray_template)
                     .menu(&tray_menu)
                     .show_menu_on_left_click(true)
                     .on_menu_event(|app, event| {

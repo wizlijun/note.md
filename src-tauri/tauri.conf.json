@@ -49,7 +49,10 @@
     "createUpdaterArtifacts": true,
     "macOS": {
       "entitlements": "Entitlements.plist",
-      "minimumSystemVersion": "11.0"
+      "minimumSystemVersion": "11.0",
+      "files": {
+        "Resources/Assets.car": "icons/macos/Assets.car"
+      }
     },
     "fileAssociations": [
       {

@@ -27,7 +27,15 @@
         ],
         "desktopTemplate": "linux/notemd.desktop.hbs",
         "files": {
-          "/usr/share/doc/note.md/copyright": "../LICENSE"
+          "/usr/share/doc/note.md/copyright": "../LICENSE",
+          "/usr/share/icons/hicolor/16x16/apps/notemd.png": "icons/linux/hicolor/16x16/apps/notemd.png",
+          "/usr/share/icons/hicolor/24x24/apps/notemd.png": "icons/linux/hicolor/24x24/apps/notemd.png",
+          "/usr/share/icons/hicolor/48x48/apps/notemd.png": "icons/linux/hicolor/48x48/apps/notemd.png",
+          "/usr/share/icons/hicolor/64x64/apps/notemd.png": "icons/linux/hicolor/64x64/apps/notemd.png",
+          "/usr/share/icons/hicolor/256x256/apps/notemd.png": "icons/linux/hicolor/256x256/apps/notemd.png",
+          "/usr/share/icons/hicolor/1024x1024/apps/notemd.png": "icons/linux/hicolor/1024x1024/apps/notemd.png",
+          "/usr/share/icons/hicolor/scalable/apps/notemd.svg": "icons/linux/hicolor/scalable/apps/notemd.svg",
+          "/usr/share/icons/hicolor/symbolic/apps/notemd-symbolic.svg": "icons/linux/hicolor/symbolic/apps/notemd-symbolic.svg"
         }
       }
     },

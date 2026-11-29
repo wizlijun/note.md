@@ -1,0 +1,118 @@
+{
+  "fill-specializations": [
+    {
+      "value": {
+        "linear-gradient": [
+          "srgb:0.8745,0.9059,0.8863,1",
+          "srgb:0.7137,0.7725,0.7373,1"
+        ],
+        "orientation": {
+          "start": {
+            "x": 0.28,
+            "y": 0
+          },
+          "stop": {
+            "x": 0.72,
+            "y": 1
+          }
+        }
+      }
+    },
+    {
+      "appearance": "dark",
+      "value": {
+        "linear-gradient": [
+          "srgb:0.1686,0.2118,0.1922,1",
+          "srgb:0.0941,0.1255,0.1098,1"
+        ],
+        "orientation": {
+          "start": {
+            "x": 0.28,
+            "y": 0
+          },
+          "stop": {
+            "x": 0.72,
+            "y": 1
+          }
+        }
+      }
+    }
+  ],
+  "groups": [
+    {
+      "layers": [
+        {
+          "image-name": "Rim.svg",
+          "name": "Rim"
+        }
+      ],
+      "translucency": {
+        "enabled": false,
+        "value": 1
+      },
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.06
+      },
+      "specular": true
+    },
+    {
+      "layers": [
+        {
+          "image-name": "Box.svg",
+          "name": "Box"
+        }
+      ],
+      "translucency": {
+        "enabled": false,
+        "value": 1
+      },
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.16
+      },
+      "specular": true
+    },
+    {
+      "layers": [
+        {
+          "image-name": "Document.svg",
+          "name": "Document"
+        }
+      ],
+      "translucency": {
+        "enabled": false,
+        "value": 1
+      },
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.17
+      },
+      "specular": false
+    },
+    {
+      "layers": [
+        {
+          "image-name": "Notebook.svg",
+          "name": "Notebook"
+        },
+        {
+          "image-name": "Box interior.svg",
+          "name": "Box interior"
+        }
+      ],
+      "translucency": {
+        "enabled": false,
+        "value": 1
+      },
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.1
+      },
+      "specular": false
+    }
+  ],
+  "supported-platforms": {
+    "squares": "shared"
+  }
+}

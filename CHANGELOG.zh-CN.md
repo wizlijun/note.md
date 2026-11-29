@@ -6,6 +6,8 @@
 
 ## 未发布
 
+- **全平台更换新的收纳盒应用图标与深浅色自适应菜单栏／系统托盘图标。** macOS（支持默认、深色、着色与透明外观）、Windows、Linux、iOS、Android 与官网 notemd.net 统一换用新的收纳盒图标；菜单栏与系统托盘改用清晰的整数像素线稿图标，随深浅色状态栏自动适配，并继续用绿、黄、红圆点指示同步中、大文件跳过与同步异常。
+
 ## v6.1120.4 — 2026-11-20
 
 - **沟通转写勘误 0.1.14 为 agent 维护精简的 `vocabulary.md`。** 它位于词典旁(默认 `ssot/meetings/vocabulary.md`),每次确认修改后自动重新生成。它只列出已启用的勘误，按场景和类型分组，供 agent 作为上下文加载，体积只有 YAML 的一小部分。`notemd conversation-dictionary context` 可刷新该文件并输出路径;加 `--domain ID` 只输出单个场景。
