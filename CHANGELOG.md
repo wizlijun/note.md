@@ -7,6 +7,8 @@ For the full commit history, see the git log.
 
 ## Unreleased
 
+## v6.1130.1 — 2026-11-30
+
 - Fixed the macOS menu-bar icon drawing black strokes on dark or vibrant menu bars when macOS is in Light Mode; sync-badged icons now follow the menu bar's live appearance and render crisp white strokes alongside system status icons.
 
 ## v6.1129.1 — 2026-11-29
