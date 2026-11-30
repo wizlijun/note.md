@@ -14,7 +14,7 @@ const output = process.env.UI_REVIEW_OUTPUT ?? await mkdtemp(join(tmpdir(), 'not
 await mkdir(output, { recursive: true })
 const { chromium } = process.env.PLAYWRIGHT_MODULE
   ? await import(pathToFileURL(resolve(process.env.PLAYWRIGHT_MODULE)).href) : await import('playwright')
-const apps = ['settings', 'vault-settings', 'market', 'agent-picker', 'claude-agent', 'codex-agent', 'deepseek-agent', 'idea-spark', 'trace-source', 'next', 'decision-log', 'weekly-review', 'ebook-import', 'roam-import', 'power-mode', 'meetings', 'memory']
+const apps = ['settings', 'vault-settings', 'market', 'agent-picker', 'claude-agent', 'codex-agent', 'deepseek-agent', 'agy-agent', 'idea-spark', 'trace-source', 'next', 'decision-log', 'weekly-review', 'ebook-import', 'roam-import', 'power-mode', 'meetings', 'memory']
 const selected = apps.filter((app) => !process.env.UI_REVIEW_FILTER || app.includes(process.env.UI_REVIEW_FILTER))
 const server = await createServer({ root, resolve: { dedupe: ['svelte'] },
   server: { host: '127.0.0.1', port: 0, strictPort: false, hmr: false, watch: null },
@@ -84,7 +84,7 @@ try {
         assert.ok(Math.max(overflow.body, overflow.html) <= overflow.width + 2, `${variant}: horizontal overflow ${JSON.stringify(overflow)}`)
         await page.screenshot({ path: join(output, `${app}-${variant}.png`) })
       }
-      if (['claude-agent', 'codex-agent', 'deepseek-agent'].includes(app)) {
+      if (['claude-agent', 'codex-agent', 'deepseek-agent', 'agy-agent'].includes(app)) {
         await page.getByRole('button', { name: '设置', exact: true }).click()
         await page.getByRole('heading', { name: '设置', exact: true }).waitFor()
         await page.screenshot({ path: join(output, `${app}-settings.png`) })

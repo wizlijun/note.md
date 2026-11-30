@@ -12,7 +12,7 @@ const output = process.env.AGENT_UI_OUTPUT ?? await mkdtemp(join(tmpdir(), 'note
 await mkdir(output, { recursive: true })
 const { chromium } = process.env.PLAYWRIGHT_MODULE
   ? await import(pathToFileURL(resolve(process.env.PLAYWRIGHT_MODULE)).href) : await import('playwright')
-const apps = ['claude-agent', 'codex-agent', 'deepseek-agent']
+const apps = ['claude-agent', 'codex-agent', 'deepseek-agent', 'agy-agent']
 
 function installFixture(app) {
   const pushes = [], calls = []

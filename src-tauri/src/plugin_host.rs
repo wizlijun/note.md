@@ -249,6 +249,7 @@ pub fn plugin_menu_group_for_plugin(plugin_id: &str, group: Option<&str>) -> &'s
         "notemd.claude-agent"
         | "notemd.codex-agent"
         | "notemd.deepseek-agent"
+        | "notemd.agy-agent"
         | "notemd.conversation-dictionary"
         | "notemd.memory" => "ai",
         "notemd.decision-log" | "notemd.weekly-review" | "notemd.timeline" => "reflect",
@@ -490,6 +491,7 @@ mod tests {
     #[test]
     fn first_party_plugins_override_ambiguous_legacy_groups() {
         assert_eq!(plugin_menu_group_for_plugin("notemd.claude-agent", Some("advance")), "ai");
+        assert_eq!(plugin_menu_group_for_plugin("notemd.agy-agent", Some("advance")), "ai");
         assert_eq!(plugin_menu_group_for_plugin("notemd.memory", Some("reflect")), "ai");
         assert_eq!(plugin_menu_group_for_plugin("notemd.conversation-dictionary", Some("editing")), "ai");
         assert_eq!(plugin_menu_group_for_plugin("notemd.idea-spark", Some("thinking")), "create");

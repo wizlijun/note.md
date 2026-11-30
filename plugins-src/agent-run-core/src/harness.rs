@@ -194,15 +194,17 @@ pub fn first_line(text: &str) -> Option<String> {
 /// Environment-level failures — the run would fail again for the same reason,
 /// whatever task it was. Matched case-insensitively on substrings that appear in
 /// the harness's own message.
-const ENVIRONMENT_FAILURES: [&str; 9] = [
+const ENVIRONMENT_FAILURES: [&str; 11] = [
     "oauth",
     "authenticate",
+    "authentication",
     "unauthorized",
     // Both spellings: harnesses name the variable (`DEEPSEEK_API_KEY`) as often
     // as they name the concept ("no API key").
     "api key",
     "api_key",
     "credential",
+    "keyring",
     "rate limit",
     "quota",
     "not logged in",
@@ -391,6 +393,8 @@ mod tests {
             "rate limit exceeded, retry later",
             "You have exceeded your quota",
             "invalid credential",
+            "authentication required",
+            "Error: failed to retrieve token: secret keyring is locked",
         ] {
             assert!(is_environment_failure(env), "should be environmental: {env}");
         }

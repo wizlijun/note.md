@@ -68,6 +68,7 @@ const OFFICIAL_PLUGIN_CATEGORIES = new Map([
   ['notemd.claude-agent', 'ai'],
   ['notemd.codex-agent', 'ai'],
   ['notemd.deepseek-agent', 'ai'],
+  ['notemd.agy-agent', 'ai'],
   ['notemd.conversation-dictionary', 'ai'],
   ['notemd.decision-log', 'reflect'],
   ['notemd.weekly-review', 'reflect'],

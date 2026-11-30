@@ -312,6 +312,7 @@ mod tests {
             ("notemd.claude-agent", "advance"),
             ("notemd.codex-agent", "advance"),
             ("notemd.deepseek-agent", "advance"),
+            ("notemd.agy-agent", "ai"),
             ("notemd.ebook-import", "reading"),
             ("notemd.meetings", "capture"),
             ("notemd.idea-spark", "create"),
@@ -522,13 +523,14 @@ mod agent_provider_projection {
         );
     }
 
-    /// All three shipped agent plugins, end to end through the real adapter.
+    /// All shipped agent plugins, end to end through the real adapter.
     #[test]
     fn all_shipped_agent_plugins_project_as_providers() {
         for path in [
             "../plugins-src/claude-agent/manifest.v2.json",
             "../plugins-src/codex-agent/manifest.v2.json",
             "../plugins-src/deepseek-agent/manifest.v2.json",
+            "../plugins-src/agy-agent/manifest.v2.json",
         ] {
             let body = std::fs::read_to_string(path).unwrap_or_else(|e| panic!("{path}: {e}"));
             let m: plugin_protocol::ManifestV2 = serde_json::from_str(&body).unwrap();

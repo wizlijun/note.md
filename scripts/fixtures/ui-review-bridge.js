@@ -63,7 +63,7 @@ export function installUiReviewBridge(kind) {
     if (method === 'plugin.tasks.list') return { ready: true, tasks: [{ id: 'review', name: '检查项目', description: '检查背景文档与引用。', group: 'custom' }] }
     if (method === 'plugin.history.list') return { runs: [] }
     if (method === 'plugin.context.get') return { tab: { path: 'projects/demo.md', selection: '' } }
-    if (method === 'plugin.harness-status') return { ok: true, harness: kind === 'claude-agent' ? 'Claude' : kind === 'deepseek-agent' ? 'DeepSeek' : 'Codex', version: '1.0' }
+    if (method === 'plugin.harness-status') return { ok: true, harness: kind === 'claude-agent' ? 'Claude' : kind === 'deepseek-agent' ? 'DeepSeek' : kind === 'agy-agent' ? 'Antigravity CLI' : 'Codex', version: '1.0' }
     if (method === 'plugin.detect_env') return kind === 'meetings'
       ? { settings: { meetings_root: 'ssot/meetings' }, default_hemory_source: null }
       : { ready: true, settings: { ebooks_root: 'ebooks', wechat_url: 'http://fixture.invalid', provider: 'wechat' }, device: { calibre_path: '', baidu_api_key_set: false, baidu_secret_key_set: false }, calibre: null }

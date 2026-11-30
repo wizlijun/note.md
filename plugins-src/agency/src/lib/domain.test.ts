@@ -63,7 +63,13 @@ describe('Agency collaboration review', () => {
     ])
   })
   it('does not expose unknown harness IDs as supported providers', () => {
-    expect(supportedProviders([{ id: 'notemd.codex-agent', name: 'Codex' }, { id: 'other-agent', name: 'Other' }])).toHaveLength(1)
+    expect(
+      supportedProviders([
+        { id: 'notemd.codex-agent', name: 'Codex' },
+        { id: 'notemd.agy-agent', name: 'AGY' },
+        { id: 'other-agent', name: 'Other' },
+      ]),
+    ).toHaveLength(2)
   })
   it('requires all Agency capabilities and a ready harness before generation', () => {
     const ready = { id: 'notemd.codex-agent', name: 'Codex', harness: { ok: true, capabilities: { terminal_result: true, input_only_isolation: true, tasks: ['agency-observe-v1'] } } }

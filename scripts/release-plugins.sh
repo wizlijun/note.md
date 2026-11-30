@@ -3,7 +3,7 @@
 #
 #   scripts/release-plugins.sh [--release] <plugin...>
 #     plugin ∈ { md2pdf, roam-import, apple-notes, health-sync, meetings, agency, strata, habitat, conversation-dictionary, assistant-mail, pos-log,
-#                decision-log, weekly-review, memory, claude-agent, codex-agent, deepseek-agent, ebook-import,
+#                decision-log, weekly-review, memory, claude-agent, codex-agent, deepseek-agent, agy-agent, ebook-import,
 #                idea-spark, next, power-mode, trace-source, timeline, index-viewer, typst-reader,
 #                knowledge-browser }   (add a case below)
 #     --release  currently a no-op flag reserved for build-profile parity with
@@ -44,14 +44,14 @@ PLUGINS=()
 for arg in "$@"; do
   case "$arg" in
     --release) : ;; # reserved; release builds are always release-profile
-    md2pdf|roam-import|apple-notes|health-sync|meetings|agency|strata|habitat|conversation-dictionary|assistant-mail|pos-log|decision-log|weekly-review|memory|claude-agent|codex-agent|deepseek-agent|ebook-import|idea-spark|next|power-mode|quick-launch|sumi|trace-source|timeline|index-viewer|typst-reader|knowledge-browser) PLUGINS+=("$arg") ;;
+    md2pdf|roam-import|apple-notes|health-sync|meetings|agency|strata|habitat|conversation-dictionary|assistant-mail|pos-log|decision-log|weekly-review|memory|claude-agent|codex-agent|deepseek-agent|agy-agent|ebook-import|idea-spark|next|power-mode|quick-launch|sumi|trace-source|timeline|index-viewer|typst-reader|knowledge-browser) PLUGINS+=("$arg") ;;
     -h|--help)
       grep '^#' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
-    *) echo "unknown arg: $arg (expected --release | md2pdf | roam-import | apple-notes | health-sync | meetings | agency | strata | habitat | conversation-dictionary | assistant-mail | pos-log | decision-log | weekly-review | memory | claude-agent | codex-agent | deepseek-agent | ebook-import | idea-spark | next | power-mode | quick-launch | sumi | trace-source | timeline | index-viewer | typst-reader | knowledge-browser)" >&2; exit 2 ;;
+    *) echo "unknown arg: $arg (expected --release | md2pdf | roam-import | apple-notes | health-sync | meetings | agency | strata | habitat | conversation-dictionary | assistant-mail | pos-log | decision-log | weekly-review | memory | claude-agent | codex-agent | deepseek-agent | agy-agent | ebook-import | idea-spark | next | power-mode | quick-launch | sumi | trace-source | timeline | index-viewer | typst-reader | knowledge-browser)" >&2; exit 2 ;;
   esac
 done
 if [[ ${#PLUGINS[@]} -eq 0 ]]; then
-  echo "usage: scripts/release-plugins.sh [--release] <md2pdf|roam-import|apple-notes|health-sync|meetings|agency|strata|habitat|conversation-dictionary|assistant-mail|pos-log|decision-log|weekly-review|memory|claude-agent|codex-agent|deepseek-agent|ebook-import|idea-spark|next|power-mode|quick-launch|sumi|trace-source|timeline|index-viewer|typst-reader|knowledge-browser>..." >&2
+  echo "usage: scripts/release-plugins.sh [--release] <md2pdf|roam-import|apple-notes|health-sync|meetings|agency|strata|habitat|conversation-dictionary|assistant-mail|pos-log|decision-log|weekly-review|memory|claude-agent|codex-agent|deepseek-agent|agy-agent|ebook-import|idea-spark|next|power-mode|quick-launch|sumi|trace-source|timeline|index-viewer|typst-reader|knowledge-browser>..." >&2
   exit 2
 fi
 
@@ -703,6 +703,11 @@ release_deepseek_agent() {
     "notemd-deepseek-agent" "deepseek-agent"
 }
 
+release_agy_agent() {
+  release_native_ui "notemd.agy-agent" "$REPO_ROOT/plugins-src/agy-agent" \
+    "notemd-agy-agent" "agy-agent"
+}
+
 # ── ebook-import: native backend + ui, per-arch packages. PDF rasterization
 # uses macOS CoreGraphics (a system framework) -- no vendored dylib to fetch
 # or bundle. ──────────────────────────────────────────────────────────────
@@ -792,6 +797,7 @@ for plugin in "${PLUGINS[@]}"; do
     claude-agent) release_claude_agent ;;
     codex-agent) release_codex_agent ;;
     deepseek-agent) release_deepseek_agent ;;
+    agy-agent) release_agy_agent ;;
     ebook-import) release_ebook_import ;;
     typst-reader) release_typst_reader ;;
     idea-spark)  release_idea_spark ;;

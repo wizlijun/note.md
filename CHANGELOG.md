@@ -7,6 +7,8 @@ For the full commit history, see the git log.
 
 ## Unreleased
 
+- **New AGY Agent (`notemd.agy-agent`) plugin runs Antigravity CLI (`agy`) headlessly against your Vault.** Stream tasks live in its window or run detached via `notemd agy-agent <task> [-p ...] [--wait]`, with isolated per-run `--settings` sandboxing across note answers, Smart Search planning/summaries/research, ebook reading & topic design, governed document review, Next kickoff, Agency, and Strata.
+
 ## v6.1130.1 — 2026-11-30
 
 - Fixed the macOS menu-bar icon drawing black strokes on dark or vibrant menu bars when macOS is in Light Mode; sync-badged icons now follow the menu bar's live appearance and render crisp white strokes alongside system status icons.

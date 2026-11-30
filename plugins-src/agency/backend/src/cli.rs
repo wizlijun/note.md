@@ -35,7 +35,8 @@ pub(crate) fn options(context: &Value) -> Result<(String, String, String), Strin
         "codex" | "notemd.codex-agent" => "notemd.codex-agent",
         "claude" | "notemd.claude-agent" => "notemd.claude-agent",
         "deepseek" | "notemd.deepseek-agent" => "notemd.deepseek-agent",
-        _ => return Err("--agent 支持 codex、claude 或 deepseek".into()),
+        "agy" | "notemd.agy-agent" => "notemd.agy-agent",
+        _ => return Err("--agent 支持 codex、claude、deepseek 或 agy".into()),
     };
     Ok((start.into(), end.into(), harness.into()))
 }
@@ -185,6 +186,8 @@ mod tests {
             (start.as_str(), end.as_str(), agent.as_str()),
             ("2026-09-20", "2026-09-22", "notemd.deepseek-agent")
         );
+        let (_, _, agy) = options(&json!({"date":"2026-09-22","agent":"agy"})).unwrap();
+        assert_eq!(agy, "notemd.agy-agent");
     }
 
     #[test]

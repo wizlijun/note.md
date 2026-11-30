@@ -114,6 +114,17 @@ describe('release-plugins.sh packaging shape', () => {
     expect(packagingBody('release_codex_agent')).toContain('cargo build --release --locked')
   })
 
+  it('builds and packages agy-agent as a native plugin with UI', () => {
+    expect(table.get('agy-agent')).toBe('release_agy_agent')
+    const body = functionBody('release_agy_agent')
+    expect(body).toContain('notemd.agy-agent')
+    expect(body).toContain('plugins-src/agy-agent')
+    expect(body).toContain('notemd-agy-agent')
+    expect(body).toContain('"agy-agent"')
+    expect(packagingBody('release_agy_agent')).toContain('$triple.notemdpkg')
+    expect(packagingBody('release_agy_agent')).toContain('cargo build --release --locked')
+  })
+
   it('Sumi release and development installation both build the native backend from sumiwrite', () => {
     expect(table.get('sumi')).toBe('release_sumi')
     const body = functionBody('release_sumi')
@@ -363,6 +374,18 @@ describe('dev-install-plugin.sh codex-agent dispatch', () => {
   })
 })
 
+describe('dev-install-plugin.sh agy-agent dispatch', () => {
+  it('accepts, builds and installs the agy-agent backend and UI', () => {
+    expect(DEV_INSTALL).toMatch(/\|agy-agent\|/)
+    expect(DEV_INSTALL).toContain('elif [[ "$PLUGIN" == "agy-agent" ]]')
+    expect(DEV_INSTALL).toContain('--bin notemd-agy-agent')
+    expect(DEV_INSTALL).toContain('pnpm --filter agy-agent build')
+    expect(DEV_INSTALL).toContain('mark_installed "notemd.agy-agent" "$VERSION"')
+    expect(DEV_INSTALL).toContain('"$DEST/bin/notemd-agy-agent"')
+    expect(DEV_INSTALL).toContain('"$DEST/ui/"')
+  })
+})
+
 describe('Human Signature plugin releases', () => {
   it.each([
     ['idea-spark', '1.3.9'],
@@ -415,7 +438,7 @@ describe('Next plugin packaging', () => {
 })
 
 describe('agent-owned concurrency and time-planning host requirements', () => {
-  const agentDirs = ['claude-agent', 'codex-agent', 'deepseek-agent']
+  const agentDirs = ['claude-agent', 'codex-agent', 'deepseek-agent', 'agy-agent']
 
   it.each(agentDirs)('%s keeps concurrency plugin-owned and requires a time-aware host', (dir) => {
     const manifest = JSON.parse(
@@ -442,6 +465,7 @@ describe('agent-owned concurrency and time-planning host requirements', () => {
 
 describe('plugin market metadata localization', () => {
   const publishedDirs = [
+    'agy-agent',
     'apple-notes',
     'claude-agent',
     'codex-agent',

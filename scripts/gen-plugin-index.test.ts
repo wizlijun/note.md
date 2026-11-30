@@ -55,6 +55,7 @@ describe('pluginCategoryFromManifest', () => {
       'notemd.claude-agent',
       'notemd.codex-agent',
       'notemd.deepseek-agent',
+      'notemd.agy-agent',
       'notemd.conversation-dictionary',
       'notemd.memory',
     ]) {

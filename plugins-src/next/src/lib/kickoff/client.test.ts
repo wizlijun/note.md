@@ -380,9 +380,9 @@ it('detects an external edit while asynchronous answer hashing is in flight', as
 })
 
 it.each([
-  ['notemd.claude-agent'], ['notemd.codex-agent'], ['notemd.deepseek-agent'],
+  ['notemd.claude-agent'], ['notemd.codex-agent'], ['notemd.deepseek-agent'], ['notemd.agy-agent'],
   ['notemd.claude-agent', 'notemd.codex-agent'], ['notemd.codex-agent', 'notemd.deepseek-agent'],
-  ['notemd.claude-agent', 'notemd.codex-agent', 'notemd.deepseek-agent'], [],
+  ['notemd.claude-agent', 'notemd.codex-agent', 'notemd.deepseek-agent', 'notemd.agy-agent'], [],
 ])('uses the host installed provider list %j with every production safety gate retained', async (...ids) => {
   const f = fixture(false)
   f.io.agentProviders.mockResolvedValue({ providers: ids.map(id => ({ id, name: id, max_concurrency: 2, harness: { harness: id, ok: true } })), default: ids[0] ?? '' })
@@ -658,6 +658,37 @@ describe('review: explicit retrieval scope and evidence', () => {
     expect(JSON.parse(f.files.get(REGISTRY_PATH)!).runs[taskId].context_paths).toBeUndefined()
     await expect(f.client.startKickoff({ item, providerId, previewId: preview.id, consent: true })).rejects.toMatchObject({ kind: 'preview-required' })
     expect(f.io.agentRun).toHaveBeenCalledOnce()
+  })
+  it('labels Google (Antigravity) as the kickoff recipient for notemd.agy-agent', async () => {
+    const f = fixture(false)
+    f.io.agentProviders.mockResolvedValue({
+      providers: [{
+        id: 'notemd.agy-agent',
+        name: 'AGY Agent',
+        max_concurrency: 3,
+        harness: {
+          harness: 'Antigravity CLI',
+          ok: true,
+          capabilities: {
+            readonly_context: true,
+            terminal_result: true,
+            kickoff_protocol_versions: [3],
+            tasks: [],
+            search_plan_schemas: [1],
+            input_only_isolation: true,
+            model_routing: {
+              invocation_override: true,
+              profiles: { fast: { model: 'gemini-3.8-flash-medium', available: true }, default: { model: null, available: true } },
+              selectable_models: ['gemini-3.8-flash-medium'],
+            },
+          },
+        },
+      }],
+      default: 'notemd.agy-agent',
+    })
+    await f.client.load([item])
+    const preview = await f.client.prepareKickoff({ item, providerId: 'notemd.agy-agent', today: '2026-11-30' })
+    expect(preview.recipient).toBe('Google (Antigravity)')
   })
   it('requires a new preview if the Task or selected provider changed', async () => {
     const f = fixture()

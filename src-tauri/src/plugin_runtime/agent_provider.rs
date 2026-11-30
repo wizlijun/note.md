@@ -198,6 +198,7 @@ mod tests {
         assert!(is_provider(&agent("notemd.claude-agent")));
         assert!(is_provider(&agent("notemd.codex-agent")));
         assert!(is_provider(&agent("notemd.deepseek-agent")));
+        assert!(is_provider(&agent("notemd.agy-agent")));
     }
 
     /// Two of three is not enough: the slot would fail at the first call it
@@ -212,7 +213,7 @@ mod tests {
         assert!(!is_provider(&manifest("notemd.none", &[])));
     }
 
-    /// The three shipped plugins' real manifests must satisfy the convention, or
+    /// The shipped plugins' real manifests must satisfy the convention, or
     /// the slot silently has no providers.
     #[test]
     fn all_shipped_agent_manifests_are_recognized() {
@@ -220,6 +221,7 @@ mod tests {
             "../plugins-src/claude-agent/manifest.v2.json",
             "../plugins-src/codex-agent/manifest.v2.json",
             "../plugins-src/deepseek-agent/manifest.v2.json",
+            "../plugins-src/agy-agent/manifest.v2.json",
         ] {
             let body = std::fs::read_to_string(path).unwrap_or_else(|e| panic!("{path}: {e}"));
             let m: ManifestV2 =
@@ -321,6 +323,7 @@ mod tests {
             "../plugins-src/claude-agent/manifest.v2.json",
             "../plugins-src/codex-agent/manifest.v2.json",
             "../plugins-src/deepseek-agent/manifest.v2.json",
+            "../plugins-src/agy-agent/manifest.v2.json",
         ] {
             let body = std::fs::read_to_string(path).unwrap_or_else(|e| panic!("{path}: {e}"));
             let m: ManifestV2 =

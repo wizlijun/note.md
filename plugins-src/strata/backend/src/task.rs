@@ -9,10 +9,11 @@ pub const RULE: &str = "strata-extract/1.0.0";
 pub const MAX_BATCH_BYTES: usize = 32 * 1024;
 pub const INSTRUCTIONS: &str =
     include_str!("../../../agent-run-core/templates/strata-extract-v1/INSTRUCTIONS.md");
-pub const PROVIDERS: [&str; 3] = [
+pub const PROVIDERS: [&str; 4] = [
     "notemd.codex-agent",
     "notemd.claude-agent",
     "notemd.deepseek-agent",
+    "notemd.agy-agent",
 ];
 
 pub fn hash(bytes: impl AsRef<[u8]>) -> String {

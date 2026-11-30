@@ -348,6 +348,7 @@ export function createKickoffClient(io: KickoffIo, options: KickoffClientOptions
     const provider = state.providers.find(p => p.id === ready.providerId)!
     const recipient = ready.providerId === 'notemd.codex-agent' ? 'OpenAI (Codex)'
       : ready.providerId === 'notemd.deepseek-agent' ? 'DeepSeek'
+      : ready.providerId === 'notemd.agy-agent' ? 'Google (Antigravity)'
       : ready.providerId === 'notemd.claude-agent' ? 'Anthropic (Claude)' : provider.name
     const preview: KickoffPreview = {
       id: crypto.randomUUID(), taskId: ready.taskId, providerId: ready.providerId,

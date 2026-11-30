@@ -4,6 +4,7 @@ export const TOPIC_DESIGN_PROVIDER_IDS = [
   'notemd.claude-agent',
   'notemd.codex-agent',
   'notemd.deepseek-agent',
+  'notemd.agy-agent',
 ] as const
 
 export type TopicDesignReadScope = 'inventory' | 'vault'
@@ -37,5 +38,7 @@ export function topicDesignAvailability(
 }
 
 export function topicDesignReadScope(providerId: string): TopicDesignReadScope {
-  return providerId === 'notemd.claude-agent' ? 'inventory' : 'vault'
+  return providerId === 'notemd.claude-agent' || providerId === 'notemd.agy-agent'
+    ? 'inventory'
+    : 'vault'
 }

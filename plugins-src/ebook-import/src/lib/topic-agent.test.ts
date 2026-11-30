@@ -21,9 +21,15 @@ describe('topicDesignAvailability', () => {
         agent('unknown-agent'),
         agent('notemd.claude-agent'),
         agent('notemd.deepseek-agent'),
+        agent('notemd.agy-agent'),
       ]).map(({ id }) => id),
-    ).toEqual(['notemd.codex-agent', 'notemd.claude-agent', 'notemd.deepseek-agent'])
-    expect(TOPIC_DESIGN_PROVIDER_IDS).toHaveLength(3)
+    ).toEqual([
+      'notemd.codex-agent',
+      'notemd.claude-agent',
+      'notemd.deepseek-agent',
+      'notemd.agy-agent',
+    ])
+    expect(TOPIC_DESIGN_PROVIDER_IDS).toHaveLength(4)
   })
 
   it.each(TOPIC_DESIGN_PROVIDER_IDS)('accepts a usable supported provider: %s', (id) => {
@@ -66,6 +72,7 @@ describe('topicDesignAvailability', () => {
 
   it('labels the provider read boundary honestly', () => {
     expect(topicDesignReadScope('notemd.claude-agent')).toBe('inventory')
+    expect(topicDesignReadScope('notemd.agy-agent')).toBe('inventory')
     expect(topicDesignReadScope('notemd.codex-agent')).toBe('vault')
     expect(topicDesignReadScope('notemd.deepseek-agent')).toBe('vault')
   })

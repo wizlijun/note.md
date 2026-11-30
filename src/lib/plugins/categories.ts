@@ -41,6 +41,7 @@ export const OFFICIAL_PLUGIN_CATEGORIES: Readonly<Record<string, PluginCategory>
   'notemd.claude-agent': 'ai',
   'notemd.codex-agent': 'ai',
   'notemd.deepseek-agent': 'ai',
+  'notemd.agy-agent': 'ai',
   'notemd.conversation-dictionary': 'ai',
   'notemd.decision-log': 'reflect',
   'notemd.weekly-review': 'reflect',
@@ -71,6 +72,7 @@ const PLUGIN_AI_ROLES: Readonly<Record<string, PluginAiRole>> = {
   'notemd.claude-agent': 'execute',
   'notemd.codex-agent': 'execute',
   'notemd.deepseek-agent': 'execute',
+  'notemd.agy-agent': 'execute',
 }
 
 export function pluginAiRole(pluginId: string): PluginAiRole | null {

@@ -79,6 +79,7 @@ const ICONS: Readonly<Record<string, AppIcon>> = {
   'notemd.claude-agent': { glyph: 'agent', tone: 'ochre' },
   'notemd.codex-agent': { glyph: 'agent', tone: 'blue' },
   'notemd.deepseek-agent': { glyph: 'agent', tone: 'teal' },
+  'notemd.agy-agent': { glyph: 'agent', tone: 'blue' },
   'notemd.conversation-dictionary': { glyph: 'dictionary', tone: 'blue' },
   'notemd.decision-log': { glyph: 'decision', tone: 'ochre' },
   'notemd.weekly-review': { glyph: 'review', tone: 'teal' },

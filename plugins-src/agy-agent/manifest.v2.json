@@ -1,0 +1,110 @@
+{
+  "manifest_version": 2,
+  "id": "notemd.agy-agent",
+  "name": "AGY Agent",
+  "version": "1.0.0",
+  "kind": "native",
+  "engines": {
+    "notemd": ">=6.905.6"
+  },
+  "description": "Run Antigravity CLI (agy) headlessly against your vault: task templates live in .notemd/agent-tasks, stream live in a window, or fire detached from the CLI.",
+  "binary": {
+    "aarch64-apple-darwin": "bin/notemd-agy-agent",
+    "x86_64-apple-darwin": "bin/notemd-agy-agent"
+  },
+  "ui": "ui/",
+  "activation": {
+    "events": [
+      "onCommand:open",
+      "onCommand:run",
+      "onCommand:run-note",
+      "onCommand:run-task",
+      "onCommand:run-status",
+      "onCommand:run-cancel",
+      "onCommand:harness-status",
+      "onCli:agy-agent"
+    ]
+  },
+  "contributes": {
+    "menus": [
+      {
+        "location": "plugins",
+        "submenu": "ai",
+        "label": "AGY Agent…",
+        "command": "open"
+      }
+    ],
+    "windows": [
+      {
+        "id": "main",
+        "entry": "index.html",
+        "title": "AGY Agent",
+        "width": 900,
+        "height": 640,
+        "min_width": 640,
+        "min_height": 420,
+        "open_command": "open"
+      }
+    ],
+    "cli": [
+      {
+        "subcommand": "agy-agent",
+        "command": "run",
+        "summary": "Run an AGY Agent task headlessly",
+        "args": [
+          {
+            "name": "task",
+            "type": "string",
+            "required": true,
+            "help": "Task id — a directory under .notemd/agent-tasks/"
+          }
+        ],
+        "flags": [
+          {
+            "long": "--prompt",
+            "short": "-p",
+            "type": "string",
+            "help": "Extra prompt appended to the task's own"
+          },
+          {
+            "long": "--wait",
+            "type": "boolean",
+            "help": "Run inline and wait for the result (max 300s) instead of detaching"
+          }
+        ]
+      }
+    ]
+  },
+  "i18n": {
+    "zh": {
+      "name": "AGY 智能体",
+      "description": "在知识库中以无界面方式运行 Antigravity CLI（agy）：使用 `.notemd/agent-tasks` 中的任务模板，在窗口中实时查看执行过程，或通过 CLI 在后台启动。",
+      "menus": {
+        "open": "AGY 智能体…"
+      }
+    },
+    "ja": {
+      "name": "AGY エージェント",
+      "description": "Vault 内で Antigravity CLI（agy）をヘッドレス実行します。`.notemd/agent-tasks` のタスクテンプレートを使い、ウィンドウで進行状況をリアルタイム表示するほか、CLI からバックグラウンド実行もできます。",
+      "menus": {
+        "open": "AGY エージェント…"
+      }
+    },
+    "de": {
+      "name": "AGY Agent",
+      "description": "Antigravity CLI (agy) headless im Vault ausführen: mit Aufgabenvorlagen aus `.notemd/agent-tasks`, live in einem Fenster oder im Hintergrund über die CLI.",
+      "menus": {
+        "open": "AGY Agent…"
+      }
+    }
+  },
+  "capabilities": [
+    "ui",
+    "toast",
+    "vault.read",
+    "editor.open",
+    "notify",
+    "settings"
+  ],
+  "request_timeout_seconds": 300
+}

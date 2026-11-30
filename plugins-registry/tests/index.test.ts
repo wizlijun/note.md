@@ -223,6 +223,7 @@ describe('GET / (landing page)', () => {
     expect(body).not.toContain('→ Import from Roam Research…')
     expect(body).not.toContain('→ 从 Roam Research 导入…')
     expect(body).toContain("'notemd.codex-agent':{en:'AI Action',zh:'AI 执行'}")
+    expect(body).toContain("'notemd.agy-agent':{en:'AI Action',zh:'AI 执行'}")
     expect(body).toContain("'notemd.memory':{en:'AI Memory',zh:'AI 记忆'}")
     expect(body).toContain("'notemd.conversation-dictionary':{en:'AI Review',zh:'AI 审阅'}")
     expect(body).toContain("if(values.indexOf('universal')>=0)return d.platform_all")

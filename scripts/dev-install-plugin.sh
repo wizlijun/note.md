@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Dev-install a v2 plugin into the local app-data plugins root.
 #
-# Usage: scripts/dev-install-plugin.sh [--release] [md2pdf|roam-import|apple-notes|health-sync|meetings|agency|strata|habitat|conversation-dictionary|assistant-mail|cef|pos-log|decision-log|weekly-review|memory|claude-agent|codex-agent|deepseek-agent|ebook-import|typst-reader|idea-spark|next|power-mode|quick-launch|sumi|trace-source|timeline|index-viewer|knowledge-browser]
+# Usage: scripts/dev-install-plugin.sh [--release] [md2pdf|roam-import|apple-notes|health-sync|meetings|agency|strata|habitat|conversation-dictionary|assistant-mail|cef|pos-log|decision-log|weekly-review|memory|claude-agent|codex-agent|deepseek-agent|agy-agent|ebook-import|typst-reader|idea-spark|next|power-mode|quick-launch|sumi|trace-source|timeline|index-viewer|knowledge-browser]
 #   default plugin = md2pdf (preserves the original behavior).
 #   --release      = build native plugin binaries in release mode
 #                    (ignored for the pure-UI plugins).
@@ -40,8 +40,8 @@ PLUGIN=md2pdf
 for arg in "$@"; do
   case "$arg" in
     --release) PROFILE=release ;;
-    md2pdf|roam-import|apple-notes|health-sync|meetings|agency|strata|habitat|conversation-dictionary|assistant-mail|cef|pos-log|decision-log|weekly-review|memory|claude-agent|codex-agent|deepseek-agent|ebook-import|typst-reader|idea-spark|next|power-mode|quick-launch|sumi|trace-source|timeline|index-viewer|knowledge-browser) PLUGIN="$arg" ;;
-    *) echo "unknown arg: $arg (expected --release | md2pdf | roam-import | apple-notes | health-sync | meetings | agency | strata | habitat | conversation-dictionary | assistant-mail | cef | pos-log | decision-log | weekly-review | memory | claude-agent | codex-agent | deepseek-agent | ebook-import | typst-reader | idea-spark | next | power-mode | quick-launch | sumi | trace-source | timeline | index-viewer | knowledge-browser)" >&2; exit 2 ;;
+    md2pdf|roam-import|apple-notes|health-sync|meetings|agency|strata|habitat|conversation-dictionary|assistant-mail|cef|pos-log|decision-log|weekly-review|memory|claude-agent|codex-agent|deepseek-agent|agy-agent|ebook-import|typst-reader|idea-spark|next|power-mode|quick-launch|sumi|trace-source|timeline|index-viewer|knowledge-browser) PLUGIN="$arg" ;;
+    *) echo "unknown arg: $arg (expected --release | md2pdf | roam-import | apple-notes | health-sync | meetings | agency | strata | habitat | conversation-dictionary | assistant-mail | cef | pos-log | decision-log | weekly-review | memory | claude-agent | codex-agent | deepseek-agent | agy-agent | ebook-import | typst-reader | idea-spark | next | power-mode | quick-launch | sumi | trace-source | timeline | index-viewer | knowledge-browser)" >&2; exit 2 ;;
   esac
 done
 
@@ -399,6 +399,24 @@ elif [[ "$PLUGIN" == "deepseek-agent" ]]; then
   echo "  open it:                Plugins menu ▸ \"DeepSeek Agent…\" (restart the app first)"
   echo "  needs:                  npm i -g @deepseek-ai/dsh-acp-demo, or a deepseek-harness"
   echo "                          checkout (set DSH_REPO); plus DEEPSEEK_API_KEY"
+
+elif [[ "$PLUGIN" == "agy-agent" ]]; then
+  SRC="plugins-src/agy-agent"
+  cargo build $([ "$PROFILE" = release ] && echo --release) \
+    --manifest-path "$SRC/backend/Cargo.toml" --bin notemd-agy-agent
+  pnpm --filter agy-agent build
+  VERSION=$(node -e "console.log(require('./$SRC/manifest.v2.json').version)")
+  DEST="$ROOT/notemd.agy-agent/$VERSION"
+  rm -rf "$DEST"
+  mkdir -p "$DEST/bin" "$DEST/ui"
+  cp "$SRC/backend/target/$PROFILE/notemd-agy-agent" "$DEST/bin/notemd-agy-agent"
+  cp -R "$SRC/dist/." "$DEST/ui/"
+  cp "$SRC/manifest.v2.json" "$DEST/manifest.json"
+  ln -sfn "$VERSION" "$ROOT/notemd.agy-agent/current"
+  mark_installed "notemd.agy-agent" "$VERSION"
+  echo "✓ installed notemd.agy-agent@$VERSION ($PROFILE, $(uname -m), backend + ui) → $DEST"
+  echo "  open it:                Plugins menu ▸ \"AGY Agent…\" (restart the app first)"
+  echo "  needs:                  Antigravity CLI installed and logged in (agy --version)"
 
 elif [[ "$PLUGIN" == "ebook-import" ]]; then
   SRC="plugins-src/ebook-import"

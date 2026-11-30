@@ -14,10 +14,11 @@ use tokio::process::{Child, ChildStdin};
 use tokio::sync::{oneshot, Mutex};
 
 const TASK_ID: &str = "agency-observe-v1";
-const PROVIDERS: [&str; 3] = [
+const PROVIDERS: [&str; 4] = [
     "notemd.codex-agent",
     "notemd.claude-agent",
     "notemd.deepseek-agent",
+    "notemd.agy-agent",
 ];
 
 #[derive(Clone)]

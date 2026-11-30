@@ -4,10 +4,11 @@ use std::io::Write;
 use std::path::Path;
 
 pub const TASK_ID: &str = "agency-observe-v1";
-pub const PROVIDERS: [&str; 3] = [
+pub const PROVIDERS: [&str; 4] = [
     "notemd.codex-agent",
     "notemd.claude-agent",
     "notemd.deepseek-agent",
+    "notemd.agy-agent",
 ];
 
 const LEGACY_INSTRUCTIONS: &str = include_str!("../templates/observe-v1.md");

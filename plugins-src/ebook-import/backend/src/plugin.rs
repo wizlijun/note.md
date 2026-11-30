@@ -1330,10 +1330,11 @@ fn spawn_topic_classification_agent(
     });
 }
 
-const TOPIC_DESIGN_PROVIDERS: [&str; 3] = [
+const TOPIC_DESIGN_PROVIDERS: [&str; 4] = [
     "notemd.claude-agent",
     "notemd.codex-agent",
     "notemd.deepseek-agent",
+    "notemd.agy-agent",
 ];
 const TOPIC_DESIGN_PROVIDER_REQUIRED: &str = "TOPIC_DESIGN_PROVIDER_REQUIRED: topic design requires an explicit supported harness; default providers are not allowed";
 
@@ -2898,6 +2899,7 @@ mod tests {
             "notemd.claude-agent",
             "notemd.codex-agent",
             "notemd.deepseek-agent",
+            "notemd.agy-agent",
         ] {
             assert_eq!(topic_design_harness(&json!({ "harness": id })).unwrap(), id);
         }

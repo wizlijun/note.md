@@ -96,7 +96,7 @@ export function collaborationReview(batch: Batch | null) {
     experiment: experimentEpisode ? { episode: experimentEpisode, ...experimentEpisode.practical!.experiment! } : null,
   }
 }
-const allowed = new Set(['notemd.codex-agent', 'notemd.claude-agent', 'notemd.deepseek-agent'])
+const allowed = new Set(['notemd.codex-agent', 'notemd.claude-agent', 'notemd.deepseek-agent', 'notemd.agy-agent'])
 export function supportedProviders(providers: Provider[]): Provider[] { return providers.filter(p => allowed.has(p.id)) }
 export function supportsAgency(provider: Provider | undefined): boolean {
   const capabilities = provider?.harness?.capabilities

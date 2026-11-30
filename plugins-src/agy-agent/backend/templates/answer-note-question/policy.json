@@ -1,0 +1,5 @@
+{
+  "permission_mode": "workspace-write",
+  "on_permission_request": "reject",
+  "rationale": "答疑只需要读源文、写手记。单篇运行通过精确路径白名单限制读写范围，越权请求一律拒绝，无人值守时没人能替你点同意。"
+}
