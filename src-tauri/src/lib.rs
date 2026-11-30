@@ -1321,10 +1321,7 @@ pub fn refresh_tray_status(app: &tauri::AppHandle) {
     }
 
     if let Some(tray) = app.tray_by_id("main") {
-        let (bytes, is_template) = tray_icons::current_tray_icon(problem, has_large, active);
-        if let Ok(img) = Image::from_bytes(bytes) {
-            let _ = tray.set_icon_with_as_template(Some(img), is_template);
-        }
+        tray_icons::apply_tray_visual_state(&tray, problem, has_large, active);
         // 图标旁不挂任何附加信息:数字角标(set_title)与 tooltip 都已移除 ——
         // 前者刷新时序不可靠、后者与下拉菜单状态行逐字重复。未读数在「通知 (n)」
         // 子菜单标题上,同步状态在状态行上,都由 build_tray_menu 同步计算。
