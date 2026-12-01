@@ -26,7 +26,7 @@
 // The output shape mirrors src-tauri/src/plugin_runtime/market.rs RegistryEntry
 // and is what the CF Worker serves at GET /api/index.json.
 //
-// Does NOT upload. Tail prints the wrangler kv command as guidance.
+// Does NOT upload. Tail prints the Cloudflare `cf` kv command as guidance.
 
 import { readFileSync, readdirSync, writeFileSync, statSync, existsSync, mkdirSync } from 'node:fs'
 import { createHash } from 'node:crypto'
@@ -334,7 +334,8 @@ async function main() {
   }
 
   console.log('\n── publish the index (user step) ──────────────────────────────')
-  console.log('  wrangler kv key put index --path dist-plugins/index.json --binding INDEX')
+  console.log('  pnpm --dir plugins-registry exec cf kv keys put index \\')
+  console.log('    --namespace-id a9899694de9345ae961c11027815c897 --file dist-plugins/index.json')
 }
 
 // Import-safe: vitest imports the exports above; only direct execution runs main.

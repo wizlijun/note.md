@@ -28,7 +28,7 @@
 #   5. Drops a manifest.json copy next to the packages in
 #      dist-plugins/<id>/<version>/ for gen-plugin-index.mjs to read.
 #
-# It DOES NOT upload. The tail prints the wrangler r2/kv commands as guidance.
+# It DOES NOT upload. The tail prints the Cloudflare `cf` r2/kv commands as guidance.
 #
 # Signing key: env NOTEMD_PLUGIN_SIGNING_KEY (default ~/.tauri/notemd-plugins.key).
 # Generate a keypair once with:
@@ -814,9 +814,12 @@ echo "── packages signed under dist-plugins/. NEXT (upload is a user step) �
 echo "  1) Regenerate the registry index:"
 echo "       node scripts/gen-plugin-index.mjs"
 echo "  2) Upload each package + its .minisig to R2 (per arch), e.g.:"
-echo "       wrangler r2 object put notemd-plugins/<id>/<version>/<arch>.notemdpkg \\"
-echo "         --file dist-plugins/<id>/<version>/<arch>.notemdpkg"
-echo "       wrangler r2 object put notemd-plugins/<id>/<version>/<arch>.notemdpkg.minisig \\"
-echo "         --file dist-plugins/<id>/<version>/<arch>.notemdpkg.minisig"
+echo "       pnpm --dir plugins-registry exec cf r2 objects put <id>/<version>/<arch>.notemdpkg \\"
+echo "         --bucket-name notemd-plugins --file dist-plugins/<id>/<version>/<arch>.notemdpkg \\"
+echo "         --content-type application/octet-stream"
+echo "       pnpm --dir plugins-registry exec cf r2 objects put <id>/<version>/<arch>.notemdpkg.minisig \\"
+echo "         --bucket-name notemd-plugins --file dist-plugins/<id>/<version>/<arch>.notemdpkg.minisig \\"
+echo "         --content-type application/octet-stream"
 echo "  3) Publish the index to KV:"
-echo "       wrangler kv key put index --path dist-plugins/index.json --binding INDEX"
+echo "       pnpm --dir plugins-registry exec cf kv keys put index \\"
+echo "         --namespace-id a9899694de9345ae961c11027815c897 --file dist-plugins/index.json"

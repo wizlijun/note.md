@@ -1,16 +1,15 @@
 # plugins-registry installs ISOLATED from the repo's root pnpm workspace (like
-# worker/): run `pnpm install --ignore-workspace` here so it gets its own
-# node_modules + lockfile. This file marks it as its own workspace root and
-# allowlists the native deps the vitest-pool-workers test harness needs to build
-# (workerd is the local Workers runtime; esbuild bundles the worker).
-#
-# `packages` must be present (pnpm 9+ errors "packages field missing or empty"
-# on any non-`--ignore-workspace` command otherwise). It's a single-package
-# root, so `.` — this is what lets the CI deploy (cloudflare/wrangler-action
-# runs `pnpm exec wrangler`, which does NOT pass --ignore-workspace) parse it.
+# worker/): this file marks it as its own single-package workspace root (`.`) so
+# `pnpm install` uses this directory's own lockfile without walking up to the
+# repo root. `allowBuilds` allowlists the native deps that `cf` / Wrangler and
+# the vitest-pool-workers harness build (`workerd`, `esbuild`, `sharp`).
 packages:
   - '.'
+
 allowBuilds:
   esbuild: true
   workerd: true
   sharp: true
+
+minimumReleaseAgeExclude:
+  - cf@1.0.0-rc.7

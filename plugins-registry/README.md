@@ -58,34 +58,35 @@ e.g. `notemd.md2pdf/1.2.0/aarch64-apple-darwin.notemdpkg`.
 
 ## One-time setup (user steps — NOT done by CI)
 
-The GitHub Actions workflow only runs `wrangler deploy`; it does **not** create
+The GitHub Actions workflow runs `cf build`, `cf deploy --prebuilt --dry-run`,
+and `cf deploy --prebuilt` from `cloudflare.config.ts`; it does **not** create
 the KV namespace, R2 bucket, or custom domain. Do these once by hand:
 
 ```bash
 cd plugins-registry
-pnpm install          # isolated: this dir has its own lockfile, it is NOT in
-                      # the pnpm workspace (matches worker/)
-wrangler login
+pnpm install          # isolated: this dir has its own pnpm-workspace.yaml + lockfile
+pnpm exec cf auth login
 
 # 1. Create the KV namespace, then paste the printed `id` into
-#    kv_namespaces[0].id in wrangler.toml (replacing REPLACE_WITH_KV_NAMESPACE_ID).
-wrangler kv namespace create INDEX
+#    worker.env.INDEX in cloudflare.config.ts (and wrangler.toml for vitest).
+pnpm exec cf kv namespaces create --title notemd-plugins-INDEX
 
-# 2. Create the R2 buckets. Names match wrangler.toml.
-wrangler r2 bucket create notemd-plugins
-wrangler r2 bucket create notemd-plugins-preview   # used by `wrangler dev` / tests
+# 2. Create the R2 buckets. Names match cloudflare.config.ts / wrangler.toml.
+pnpm exec cf r2 buckets create --name notemd-plugins
+pnpm exec cf r2 buckets create --name notemd-plugins-preview   # used by preview / tests
 
-# 3. First deploy.
-wrangler deploy
+# 3. First build + deploy.
+pnpm exec cf build
+pnpm exec cf deploy --prebuilt
 ```
 
 ### Custom domain `plugins.notemd.net`
 
-`wrangler.toml` already declares the `plugins.notemd.net` custom-domain route.
-For it to bind:
+`cloudflare.config.ts` (and `wrangler.toml` for local Vitest) declares the
+`plugins.notemd.net` custom-domain route. For it to bind:
 
 1. `notemd.net` must be a zone on your Cloudflare account (DNS on Cloudflare).
-2. `wrangler deploy` provisions the route + certificate for `plugins.notemd.net`.
+2. `cf deploy` provisions the route + certificate for `plugins.notemd.net`.
 
 Until DNS resolves, the worker is also reachable at
 `https://notemd-plugins.<account>.workers.dev`. The client's base URL is
@@ -94,11 +95,13 @@ to point at the `workers.dev` host or a mirror during setup.
 
 ### CI deploy secret
 
-The `.github/workflows/deploy-plugins-registry.yml` workflow deploys on every
-push to `main` that touches `plugins-registry/**`. It needs the repo secret
-**`CLOUDFLARE_API_TOKEN`** (a token with *Edit Cloudflare Workers* permission on
-this account) — the same secret the share worker uses. Create it under
-*Settings → Secrets and variables → Actions* if it does not already exist.
+The `.github/workflows/deploy-plugins-registry.yml` workflow tests, builds,
+dry-run validates, and deploys on every push to `main` that touches
+`plugins-registry/**`. It needs the repo secret **`CLOUDFLARE_API_TOKEN`** (an
+Account API Token with *Edit Cloudflare Workers* permission on account
+`9aec351745dbb8adf336b98a0f473761`) — the same secret the share worker uses.
+Create it under *Settings → Secrets and variables → Actions* if it does not
+already exist.
 
 ## Publishing flow — how index.json + packages get into KV/R2
 
@@ -111,25 +114,35 @@ Content is produced by the release pipeline (Task 5,
    serves — id / version / min_host / archs / size / sha256 / name /
    download-URLs, etc.).
 
-Upload the artifacts to R2 and publish the index to KV (these are the `wrangler`
-commands the release script prints at the end — run them manually, they are the
-`.notemdpkg` upload + index publish, not part of CI):
+Upload the artifacts to R2 and publish the index to KV using the pinned
+Cloudflare `cf` CLI (with `CLOUDFLARE_API_TOKEN` and
+`CLOUDFLARE_ACCOUNT_ID=9aec351745dbb8adf336b98a0f473761`; these are manual
+release steps, not part of CI):
 
 ```bash
 # Packages + signatures → R2, keyed <id>/<version>/<arch>.notemdpkg[.minisig]
-wrangler r2 object put notemd-plugins/notemd.md2pdf/1.2.0/aarch64-apple-darwin.notemdpkg \
-  --file dist-plugins/notemd.md2pdf/1.2.0/aarch64-apple-darwin.notemdpkg
-wrangler r2 object put notemd-plugins/notemd.md2pdf/1.2.0/aarch64-apple-darwin.notemdpkg.minisig \
-  --file dist-plugins/notemd.md2pdf/1.2.0/aarch64-apple-darwin.notemdpkg.minisig
+pnpm --dir plugins-registry exec cf r2 objects put \
+  notemd.md2pdf/1.2.0/aarch64-apple-darwin.notemdpkg \
+  --bucket-name notemd-plugins \
+  --file dist-plugins/notemd.md2pdf/1.2.0/aarch64-apple-darwin.notemdpkg \
+  --content-type application/octet-stream
+pnpm --dir plugins-registry exec cf r2 objects put \
+  notemd.md2pdf/1.2.0/aarch64-apple-darwin.notemdpkg.minisig \
+  --bucket-name notemd-plugins \
+  --file dist-plugins/notemd.md2pdf/1.2.0/aarch64-apple-darwin.notemdpkg.minisig \
+  --content-type application/octet-stream
 
 # The full index → KV key `index`
-wrangler kv key put index --path dist-plugins/index.json --binding INDEX
+pnpm --dir plugins-registry exec cf kv keys put index \
+  --namespace-id a9899694de9345ae961c11027815c897 \
+  --file dist-plugins/index.json
 ```
 
 Reading the install counter for a plugin:
 
 ```bash
-wrangler kv key get stats:notemd.md2pdf --binding INDEX
+pnpm --dir plugins-registry exec cf kv keys get stats:notemd.md2pdf \
+  --namespace-id a9899694de9345ae961c11027815c897 --text
 ```
 
 ## Development & tests
@@ -137,6 +150,7 @@ wrangler kv key get stats:notemd.md2pdf --binding INDEX
 ```bash
 cd plugins-registry
 pnpm install
-pnpm test          # vitest + @cloudflare/vitest-pool-workers (miniflare KV/R2)
-pnpm dev           # wrangler dev — local worker against the preview bucket
+pnpm test          # vitest + @cloudflare/vitest-pool-workers (miniflare KV/R2 via wrangler.toml)
+pnpm build         # cf build → .cloudflare/output/v1/
+pnpm dev           # cf dev — local worker against the preview bucket
 ```

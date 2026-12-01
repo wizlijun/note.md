@@ -50,9 +50,11 @@ tasks/
 __pycache__/
 *.pyc
 
-# Wrangler local state (build/dev artifact)
+# Wrangler / Cloudflare CLI local state (build/dev artifact)
 /.wrangler/
+/.cloudflare/
 plugins-registry/.wrangler/
+plugins-registry/.cloudflare/
 website/.wrangler/
 
 # location helper sidecar (built by scripts/build-location-helper.sh)

@@ -2,13 +2,16 @@
   "name": "notemd-plugins-registry",
   "version": "0.1.0",
   "private": true,
+  "type": "module",
   "scripts": {
-    "deploy": "wrangler deploy",
-    "dev": "wrangler dev",
+    "build": "cf build",
+    "deploy": "cf deploy",
+    "dev": "cf dev",
     "test": "vitest run"
   },
   "devDependencies": {
-    "wrangler": "^3",
+    "cf": "1.0.0-rc.7",
+    "wrangler": "^4.169.1",
     "@cloudflare/workers-types": "^4",
     "typescript": "^5",
     "vitest": "^2.1",

@@ -11,11 +11,14 @@ on:
 jobs:
   deploy:
     runs-on: ubuntu-latest
+    env:
+      CF_SEND_TELEMETRY: "false"
+      DO_NOT_TRACK: "1"
     steps:
       - uses: actions/checkout@v4
-      # plugins-registry has its own lockfile and Wrangler devDependency. Use
-      # that pinned toolchain directly so deployment does not depend on a
-      # wrapper action's package-manager discovery.
+      # plugins-registry has its own lockfile, cloudflare.config.ts, and pinned
+      # Cloudflare CLI (`cf` + Wrangler bundler). Build once, validate the
+      # prebuilt artifact, and deploy directly without wrapper actions.
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
@@ -25,8 +28,18 @@ jobs:
       - name: Install deps
         run: pnpm install --frozen-lockfile
         working-directory: plugins-registry
+      - name: Run tests
+        run: pnpm test
+        working-directory: plugins-registry
+      - name: Build notemd-plugins Worker
+        run: pnpm exec cf build
+        working-directory: plugins-registry
+      - name: Validate prebuilt deploy (dry run)
+        run: pnpm exec cf deploy --prebuilt --dry-run
+        working-directory: plugins-registry
       - name: Deploy notemd-plugins to Cloudflare Workers
-        run: pnpm exec wrangler deploy
+        run: pnpm exec cf deploy --prebuilt
         working-directory: plugins-registry
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: "9aec351745dbb8adf336b98a0f473761"
