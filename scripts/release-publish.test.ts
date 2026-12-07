@@ -285,6 +285,18 @@ describe('publish command boundary (fake network CLI, real gate)', () => {
     expect(calls(h.log).some(c => c.includes('edit'))).toBe(accepted)
     if (arm) expect(calls(h.log).filter(c => c.includes('download')).map(c => c[c.indexOf('--pattern') + 1])).toEqual(['latest.json', 'note.md-aarch64.app.tar.gz.sig', 'fcitx5-companion.json', companionFilename])
   }, 20_000)
+  it.each([
+    { answer: `${tag} mac-arm64-only`, accepted: true },
+    { answer: 'yes', accepted: false },
+    { answer: 'v6.1014.1 mac-arm64-only', accepted: false },
+    { answer: `${tag} without windows`, accepted: false },
+  ])('accepts noninteractive --confirm only when matching the exact tag/platform: %j', ({ answer, accepted }) => {
+    const h = harness(armFixture())
+    const result = h.run([tag, '--mac-arm64-only', '--confirm', answer])
+    expect(result.status === 0, result.stdout + result.stderr).toBe(accepted)
+    expect(calls(h.log).some(c => c.includes('edit'))).toBe(accepted)
+    if (!accepted) expect(calls(h.log)).toEqual([])
+  })
 })
 
 

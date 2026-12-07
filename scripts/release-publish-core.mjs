@@ -134,14 +134,30 @@ export function validateRelease({ tag, draft, assets, latest, without, macArm64O
 async function main(args) {
   const tag = args.shift()
   versionOf(tag)
-  let without, macArm64Only = false, linuxOnly = false, linuxAmd64Only = false
-  if (args.length) {
-    if (args.length === 1 && args[0] === '--linux-amd64-only') linuxAmd64Only = true
-    else if (args.length === 1 && args[0] === '--linux-only') linuxOnly = true
-    else if (args.length === 1 && args[0] === '--mac-arm64-only') macArm64Only = true
-    else if (args.length === 2 && args[0] === '--without' && ['windows', 'linux'].includes(args[1])) without = args[1]
-    else fail('usage: release-publish.sh <tag> [--without windows|linux | --mac-arm64-only | --linux-only | --linux-amd64-only]')
-    if (!process.stdin.isTTY || !process.stdout.isTTY) fail('platform omission requires an interactive terminal; no automatic approval is allowed')
+  let without, macArm64Only = false, linuxOnly = false, linuxAmd64Only = false, confirm
+  const rest = []
+  for (let i = 0; i < args.length; i++) {
+    if (args[i] === '--confirm') {
+      if (confirm !== undefined || i + 1 >= args.length) fail('usage: release-publish.sh <tag> [--without windows|linux | --mac-arm64-only | --linux-only | --linux-amd64-only] [--confirm "<tag> <mode>"]')
+      confirm = args[++i]
+    } else {
+      rest.push(args[i])
+    }
+  }
+  if (rest.length) {
+    if (rest.length === 1 && rest[0] === '--linux-amd64-only') linuxAmd64Only = true
+    else if (rest.length === 1 && rest[0] === '--linux-only') linuxOnly = true
+    else if (rest.length === 1 && rest[0] === '--mac-arm64-only') macArm64Only = true
+    else if (rest.length === 2 && rest[0] === '--without' && ['windows', 'linux'].includes(rest[1])) without = rest[1]
+    else fail('usage: release-publish.sh <tag> [--without windows|linux | --mac-arm64-only | --linux-only | --linux-amd64-only] [--confirm "<tag> <mode>"]')
+    const expectedConfirm = linuxAmd64Only ? `${tag} linux-amd64-only` : linuxOnly ? `${tag} linux-only` : macArm64Only ? `${tag} mac-arm64-only` : `${tag} without ${without}`
+    if (confirm !== undefined) {
+      if (confirm !== expectedConfirm) fail('omission confirmation did not match the exact tag/platform')
+    } else if (!process.stdin.isTTY || !process.stdout.isTTY) {
+      fail('platform omission requires an interactive terminal or exact --confirm "<tag> <mode>"')
+    }
+  } else if (confirm !== undefined) {
+    fail('--confirm is only valid with a platform omission flag')
   }
   const linuxRelease = linuxOnly || linuxAmd64Only
   const linuxArchitectures = linuxAmd64Only ? ['amd64'] : ['amd64', 'arm64']
@@ -200,7 +216,7 @@ async function main(args) {
       asset.bytes = bytes.length
     }
     validateRelease({ tag, draft: release.isDraft, assets, latest, without, macArm64Only, linuxOnly, linuxAmd64Only, approvedCompanion })
-    if (without || macArm64Only || linuxRelease) {
+    if ((without || macArm64Only || linuxRelease) && confirm === undefined) {
       const exact = linuxAmd64Only ? `${tag} linux-amd64-only` : linuxOnly ? `${tag} linux-only` : macArm64Only ? `${tag} mac-arm64-only` : `${tag} without ${without}`
       const terminal = createInterface({ input: process.stdin, output: process.stdout })
       try {
