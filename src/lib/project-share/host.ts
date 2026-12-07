@@ -3,9 +3,11 @@ import { Store } from '@tauri-apps/plugin-store'
 import { sha256Hex } from '../hash'
 import { generateSlug } from '../share/slug'
 import { buildProjectBundle } from './bundle'
+import { buildHtmlProjectBundle } from './html-bundle'
 import { installedProjectEditorKit, type EditorKitDescriptor } from './editor-kit'
 import { captureProjectTheme, renderProjectPresentation } from './presentation'
 import { buildProjectArchive } from './archive'
+import { isHtmlPath } from './references'
 import { uploadProjectPart, type ProjectUploadProgress } from './upload'
 import { artifactSha256, createArtifactPlan, verifyArtifactPlan, MULTIPART_BYTES, type ArtifactName, type ArtifactPlan } from './multipart'
 import { buildProjectReceipt } from './receipt'
@@ -225,24 +227,27 @@ export async function publishProject(info: ProjectInfo, files: ProjectFile[], ti
     options.onProgress?.({ phase: 'preparing' })
     const entry = files.find(file => file.path === info.entry)
     if (!entry) throw new Error('必须包含入口文档')
-    const useCurrentTheme = options.useCurrentTheme ?? identity.useCurrentTheme ?? true
-    const frozenTheme = await captureProjectTheme(useCurrentTheme)
+    const htmlEntry = isHtmlPath(info.entry)
+    const useCurrentTheme = htmlEntry ? false : (options.useCurrentTheme ?? identity.useCurrentTheme ?? true)
+    const frozenTheme = htmlEntry ? { themeId: '', compiledCss: '' } : await captureProjectTheme(useCurrentTheme)
     const snapshot = await projectCommand<ProjectSnapshot>('snapshot', {
       project_id: info.project_id, paths: [entry.path], hashes: { [entry.path]: entry.hash },
     })
     const shareTitle = normalizeShareTitle(title ?? identity.shareTitle, snapshot.entry)
-    const presentation = await renderProjectPresentation(snapshot, { useCurrentTheme, frozenTheme })
-    const kit = await installedProjectEditorKit(identity.baseUrl, cfg.apiKey)
-    const html = buildProjectBundle(snapshot, `${identity.baseUrl}/feedback/${identity.slug}`, {
-      editorKit: kit.editorKit,
-      versionUrl: `${identity.baseUrl}/project/${identity.slug}/version`,
-      title: shareTitle, presentation, publicationPending: true, archiveUrl: `${identity.baseUrl}/project/${identity.slug}/download`,
-    })
+    const presentation = htmlEntry ? undefined : await renderProjectPresentation(snapshot, { useCurrentTheme, frozenTheme })
+    const kit = htmlEntry ? { editorKit: undefined, warnings: [] as string[] } : await installedProjectEditorKit(identity.baseUrl, cfg.apiKey)
+    const html = htmlEntry
+      ? buildHtmlProjectBundle(snapshot)
+      : buildProjectBundle(snapshot, `${identity.baseUrl}/feedback/${identity.slug}`, {
+        editorKit: kit.editorKit,
+        versionUrl: `${identity.baseUrl}/project/${identity.slug}/version`,
+        title: shareTitle, presentation, publicationPending: true, archiveUrl: `${identity.baseUrl}/project/${identity.slug}/download`,
+      })
     await projectCommand('bundle', { project_id: info.project_id, snapshotId: snapshot.snapshotId, html })
     const plan = await createArtifactPlan('entry', new TextEncoder().encode(html))
     identity = { ...identity, sourceRoot: info.sourceRoot, entry: info.entry, pending: {
       snapshotId: snapshot.snapshotId, entrySnapshotId: snapshot.snapshotId, entry: snapshot.entry, expiresInSeconds: cfg.expiresInSeconds,
-      shareTitle, useCurrentTheme, warnings: [...presentation.warnings, ...kit.warnings], frozenTheme,
+      shareTitle, useCurrentTheme, warnings: [...(presentation?.warnings ?? []), ...kit.warnings], frozenTheme,
       editorKit: kit.editorKit, kitSelected: true, kitWarnings: kit.warnings,
       phase: 'entry', publicationId: crypto.randomUUID(), previousPublicationId: identity.publicationId ?? null,
       approved: files.map(({ path, hash }) => ({ path, hash })), protocol: 2, archiveFormat: 'source',
@@ -403,14 +408,17 @@ export async function publishProject(info: ProjectInfo, files: ProjectFile[], ti
     const snapshot = await projectCommand<ProjectSnapshot>('snapshot', {
       project_id: info.project_id, paths: pending.approved.map(file => file.path), hashes: Object.fromEntries(pending.approved.map(file => [file.path, file.hash])),
     })
-    const presentation = await renderProjectPresentation(snapshot, { useCurrentTheme: pending.useCurrentTheme, frozenTheme: pending.frozenTheme })
-    const html = buildProjectBundle(snapshot, `${identity.baseUrl}/feedback/${identity.slug}`, {
-      editorKit: pending.editorKit,
-      versionUrl: `${identity.baseUrl}/project/${identity.slug}/version`,
-      title: pending.shareTitle, presentation, archiveUrl: `${identity.baseUrl}/project/${identity.slug}/download`,
-    })
+    const htmlEntry = isHtmlPath(pending.entry)
+    const presentation = htmlEntry ? undefined : await renderProjectPresentation(snapshot, { useCurrentTheme: pending.useCurrentTheme, frozenTheme: pending.frozenTheme })
+    const html = htmlEntry
+      ? buildHtmlProjectBundle(snapshot)
+      : buildProjectBundle(snapshot, `${identity.baseUrl}/feedback/${identity.slug}`, {
+        editorKit: pending.editorKit,
+        versionUrl: `${identity.baseUrl}/project/${identity.slug}/version`,
+        title: pending.shareTitle, presentation, archiveUrl: `${identity.baseUrl}/project/${identity.slug}/download`,
+      })
     await projectCommand('bundle', { project_id: info.project_id, snapshotId: snapshot.snapshotId, html })
-    await persist({ ...pending, phase: 'full', protocol: 2, archiveFormat: 'source', snapshotId: snapshot.snapshotId, warnings: [...presentation.warnings, ...(pending.kitWarnings ?? [])], upload: undefined })
+    await persist({ ...pending, phase: 'full', protocol: 2, archiveFormat: 'source', snapshotId: snapshot.snapshotId, warnings: [...(presentation?.warnings ?? []), ...(pending.kitWarnings ?? [])], upload: undefined })
   }
   const html = await projectCommand<string>('bundle-get', { project_id: info.project_id, snapshotId: pending.snapshotId })
   if (pending.phase === 'legacy') remote = await transfer([{ name: 'entry', bytes: new TextEncoder().encode(html) }])

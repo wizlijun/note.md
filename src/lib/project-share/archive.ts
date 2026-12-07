@@ -1,5 +1,6 @@
 import { Zip, ZipDeflate } from 'fflate'
 import type { ProjectSnapshot } from './types'
+import { isHtmlPath } from './references'
 
 /** Fixed metadata and entry order make retries reproduce the frozen package. */
 export async function buildProjectArchive(snapshot: ProjectSnapshot, html: string, format: 'source' | 'legacy' = 'source'): Promise<Uint8Array> {
@@ -27,7 +28,7 @@ export async function buildProjectArchive(snapshot: ProjectSnapshot, html: strin
     if(bytes.length!==file.bytes || hash!==file.hash) throw new Error('分享快照校验失败：'+file.path)
     entries.push([file.path,bytes])
   }
-  if(!snapshot.files.some(file=>file.path===snapshot.entry && typeof file.markdown==='string')) throw new Error('分享包缺少入口文档')
+  if(!snapshot.files.some(file=>file.path===snapshot.entry && (typeof file.markdown==='string' || (isHtmlPath(file.path) && typeof file.dataUrl==='string')))) throw new Error('分享包缺少入口文档')
   if(reader) {
     const manifest=encoder.encode(JSON.stringify({schemaVersion:1,project_id:snapshot.project_id,snapshotId:snapshot.snapshotId,entry:snapshot.entry,
       htmlPath:prefix+'/reader.html',files:snapshot.files.map(({path,hash,bytes})=>({path,hash,bytes}))}))

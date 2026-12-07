@@ -4,6 +4,84 @@ import type { ProjectFile } from './types'
 export interface ReferenceIssue { from: string; target: string; kind: 'outside' | 'private' | 'ambiguous' | 'missing'; message: string; severity?: 'warning' | 'error' }
 export type ReferenceResult = {kind:'path'; path:string; fragment:string} | {kind:'skip'} | {kind:'outside'; severity:'warning'|'error'}
 
+export function isMarkdownPath(path: string): boolean {
+  return /\.(?:md|markdown|mdown|mkd|mdx)$/i.test(path)
+}
+
+export function isHtmlPath(path: string): boolean {
+  return /\.html?$/i.test(path)
+}
+
+export function isProjectEntryPath(path: string): boolean {
+  return isMarkdownPath(path) || isHtmlPath(path)
+}
+
+export function decodeDataUrlBytes(dataUrl: string): Uint8Array {
+  const comma = dataUrl.indexOf(',')
+  if (comma < 0) throw new Error('Invalid data URL')
+  const header = dataUrl.slice(0, comma)
+  const body = dataUrl.slice(comma + 1)
+  if (/;base64$/i.test(header)) {
+    const raw = atob(body)
+    return Uint8Array.from(raw, char => char.charCodeAt(0))
+  }
+  return new TextEncoder().encode(decodeURIComponent(body))
+}
+
+export function decodeDataUrlText(dataUrl: string): string {
+  return new TextDecoder('utf-8').decode(decodeDataUrlBytes(dataUrl))
+}
+
+export function parseSrcset(value: string): { url: string; descriptor: string }[] {
+  const result: { url: string; descriptor: string }[] = []
+  let index = 0
+  const length = value.length
+  while (index < length) {
+    while (index < length && (value[index] === ',' || /\s/.test(value[index]))) index++
+    if (index >= length) break
+    const start = index
+    let url = ''
+    if (/^data:/i.test(value.slice(index))) {
+      while (index < length && !/\s/.test(value[index])) index++
+      url = value.slice(start, index)
+      if (url.endsWith(',')) {
+        url = url.slice(0, -1)
+        index--
+      }
+    } else {
+      while (index < length && !/[\s,]/.test(value[index])) index++
+      url = value.slice(start, index)
+    }
+    const descStart = index
+    let parens = 0
+    while (index < length) {
+      const char = value[index]
+      if (char === '(') parens++
+      else if (char === ')' && parens > 0) parens--
+      else if (char === ',' && parens === 0) break
+      index++
+    }
+    const descriptor = value.slice(descStart, index).trim()
+    if (url) result.push({ url, descriptor })
+    if (index < length && value[index] === ',') index++
+  }
+  return result
+}
+
+export function cssReferences(css: string): string[] {
+  const stripped = css.replace(/\/\*[\s\S]*?\*\//g, '')
+  const refs: string[] = []
+  for (const match of stripped.matchAll(/@import\s+(?:url\(\s*(?:"([^"]*)"|'([^']*)'|([^)\s'"]+))\s*\)|"([^"]*)"|'([^']*)')/gi)) {
+    const target = (match[1] ?? match[2] ?? match[3] ?? match[4] ?? match[5] ?? '').trim()
+    if (target) refs.push(target)
+  }
+  for (const match of stripped.matchAll(/url\(\s*(?:"([^"]*)"|'([^']*)'|([^)\s'"]+))\s*\)/gi)) {
+    const target = (match[1] ?? match[2] ?? match[3] ?? '').trim()
+    if (target) refs.push(target)
+  }
+  return refs
+}
+
 /** Unclassified legacy read/path issues keep their previous conservative gate. */
 export function isBlockingReferenceIssue(issue: ReferenceIssue): boolean {
   return issue.severity ? issue.severity === 'error' : issue.kind === 'missing' || issue.kind === 'outside'
@@ -61,6 +139,54 @@ function links(markdown: string): {target:string; wiki:boolean}[] {
   return result
 }
 
+const SKIP_HTML_SCHEME = /^(?:javascript|blob|about):/i
+
+function htmlLinks(html: string): { target: string; wiki: false }[] {
+  const result: { target: string; wiki: false }[] = []
+  const push = (raw: string | null | undefined) => {
+    const target = raw?.trim() ?? ''
+    if (!target || SKIP_HTML_SCHEME.test(target)) return
+    result.push({ target, wiki: false })
+  }
+  const template = document.createElement('template')
+  template.innerHTML = html
+  const root = template.content
+  for (const element of Array.from(root.querySelectorAll('img[src], script[src], iframe[src], audio[src], video[src], source[src], embed[src], track[src]'))) {
+    push(element.getAttribute('src'))
+  }
+  for (const element of Array.from(root.querySelectorAll('video[poster]'))) {
+    push(element.getAttribute('poster'))
+  }
+  for (const element of Array.from(root.querySelectorAll('img[srcset], source[srcset]'))) {
+    for (const candidate of parseSrcset(element.getAttribute('srcset') ?? '')) push(candidate.url)
+  }
+  for (const element of Array.from(root.querySelectorAll('a[href], link[href], area[href]'))) {
+    push(element.getAttribute('href'))
+  }
+  for (const element of Array.from(root.querySelectorAll('object[data]'))) {
+    push(element.getAttribute('data'))
+  }
+  for (const style of Array.from(root.querySelectorAll('style'))) {
+    for (const target of cssReferences(style.textContent ?? '')) push(target)
+  }
+  for (const element of Array.from(root.querySelectorAll('[style]'))) {
+    for (const target of cssReferences(element.getAttribute('style') ?? '')) push(target)
+  }
+  return result
+}
+
+function fileReferences(file: ProjectFile): { target: string; wiki: boolean }[] {
+  if (file.markdown !== undefined) return links(file.markdown)
+  if (!file.dataUrl) return []
+  if (isHtmlPath(file.path)) return htmlLinks(decodeDataUrlText(file.dataUrl))
+  if (/\.css$/i.test(file.path)) {
+    return cssReferences(decodeDataUrlText(file.dataUrl))
+      .filter(target => !SKIP_HTML_SCHEME.test(target))
+      .map(target => ({ target, wiki: false }))
+  }
+  return []
+}
+
 export async function scanProject(
   entry: string,
   candidates: string[],
@@ -83,8 +209,7 @@ export async function scanProject(
       continue
     }
     files.push(file)
-    if(file.markdown === undefined) continue
-    for(const link of links(file.markdown)) {
+    for(const link of fileReferences(file)) {
       let resolved = resolveReference(file.path,link.target)
       if(resolved.kind === 'skip') continue
       if(resolved.kind === 'outside') {

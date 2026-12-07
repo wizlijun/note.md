@@ -234,7 +234,7 @@ async function getShareCore(env: Env, slug: string, retried = false): Promise<Co
     const version = project.state.active!, object = await env.MEDIA.get(version.htmlKey)
     if (!object) return retried ? coreErr(503, 'project_unavailable', 'project publication unavailable') : getShareCore(env, slug, true)
     return { ok: true, data: { slug, html: await object.text(), expires_at: version.expires_at,
-      created_at: project.state.created_at ?? '', original_filename: version.entry, source_ext: 'md', size_bytes: object.size } }
+      created_at: project.state.created_at ?? '', original_filename: version.entry, source_ext: version.entry.split('.').pop()?.toLowerCase() || 'md', size_bytes: object.size } }
   }
   const result = await env.SHARES.getWithMetadata<KvMeta>(slug)
   if (!result.value || !result.metadata) return coreErr(404, 'not_found', 'slug not found')

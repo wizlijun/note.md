@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { defaultShareTitle, normalizeShareTitle } from './title'
 
 describe('project share title', () => {
-  it.each(['md', 'MD', 'markdown', 'mdown', 'mkd', 'mdx'])('uses the entry basename without .%s', extension => {
+  it.each(['md', 'MD', 'markdown', 'mdown', 'mkd', 'mdx', 'html', 'HTML', 'htm'])('uses the entry basename without .%s', extension => {
     expect(defaultShareTitle(`docs/Strategy.${extension}`)).toBe('Strategy')
   })
   it('preserves other extensions and falls back for missing names', () => {

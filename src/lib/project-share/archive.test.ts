@@ -71,4 +71,14 @@ describe('frozen project ZIP',()=>{
     await expect(buildProjectArchive({...data,entry:'missing.md'},'html')).rejects.toThrow('入口')
     await expect(buildProjectArchive(data,'x'.repeat(25*1024*1024+1),'legacy')).rejects.toThrow('25 MiB')
   })
+  it('accepts HTML entries backed by base64 data URLs',async()=>{
+    const htmlBytes=new TextEncoder().encode('<!doctype html><h1>报告</h1>')
+    const entry=await file('report.html',htmlBytes)
+    entry.dataUrl=`data:text/html;base64,${btoa(Array.from(htmlBytes,b=>String.fromCharCode(b)).join(''))}`
+    const asset=await file('annotated/shot.jpg',new Uint8Array([1,2,3]))
+    const snap:ProjectSnapshot={schemaVersion:2,project_id:'project_html',snapshotId:'snap_html',entry:'report.html',files:[entry,asset]}
+    const zip=unzipSync(await buildProjectArchive(snap,'<!doctype html><h1>报告</h1>','source'))
+    expect(Object.keys(zip)).toEqual(['report.html','annotated/shot.jpg'])
+    expect(new TextDecoder().decode(zip['report.html'])).toBe('<!doctype html><h1>报告</h1>')
+  })
 })

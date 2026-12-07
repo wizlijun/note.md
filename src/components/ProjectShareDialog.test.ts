@@ -67,7 +67,8 @@ vi.mock('../lib/sotvault.svelte', () => ({
 vi.mock('../lib/project-share/references', async () => {
   const actual = await vi.importActual<typeof import('../lib/project-share/references')>('../lib/project-share/references')
   return {
-    scanProject: async (...args: Parameters<typeof actual.scanProject>) => h.realScan ? actual.scanProject(...args) : ({ files: [{ path: 'main.md', markdown: '# main', hash: 'h', bytes: 6 }], issues: h.warnings || h.unsafe ? [{ kind: 'missing', from: 'main.md', target: 'report-img/a.png', message: '资源不存在，将不包含', severity: h.unsafe ? 'error' : 'warning' }] : [] }),
+    ...actual,
+    scanProject: async (...args: Parameters<typeof actual.scanProject>) => h.realScan ? actual.scanProject(...args) : ({ files: [{ path: args[0], markdown: actual.isHtmlPath(args[0]) ? undefined : '# main', dataUrl: actual.isHtmlPath(args[0]) ? 'data:text/html;base64,PGgxPk9LPC9oMT4=' : undefined, hash: 'h', bytes: 6 }], issues: h.warnings || h.unsafe ? [{ kind: 'missing', from: args[0], target: 'report-img/a.png', message: '资源不存在，将不包含', severity: h.unsafe ? 'error' : 'warning' }] : [] }),
     isBlockingReferenceIssue: actual.isBlockingReferenceIssue,
   }
 })
@@ -500,12 +501,27 @@ describe('ProjectShareDialog current document and lifecycle', () => {
     expect(projectCommand).toHaveBeenCalledWith('get', { project_id: 'p' })
     expect(createProject).not.toHaveBeenCalled()
   })
-  it('keeps non-Markdown pages on the document picker without creating', async () => {
+  it('keeps non-Markdown/HTML pages on the document picker without creating', async () => {
     h.tabs[0].filePath = '/canonical/data.csv'; h.tabs[0].kind = 'spreadsheet'
     await mountCurrent()
-    expect(document.body.textContent).toContain('选择 Markdown 文档')
+    expect(document.body.textContent).toContain('选择 Markdown 或 HTML 文档')
     expect([...document.querySelectorAll('button')].some(item => item.textContent === '创建项目')).toBe(false)
     expect(createProject).not.toHaveBeenCalled()
+  })
+  it('supports opening and creating an HTML project directly without theme option or collaboration link', async () => {
+    h.tabs[0].filePath = '/canonical/report.html'; h.tabs[0].kind = 'html'; h.tabs[0].title = 'report.html'
+    h.identities = { new: { project_id: 'new', url: 'https://share.test/report', feedbackToken: 'tok' } }
+    await mountCurrent()
+    expect(button('创建项目').disabled).toBe(false)
+    button('创建项目').click()
+    await vi.waitFor(() => expect(createProject).toHaveBeenCalledWith('/canonical/report.html'))
+    await vi.waitFor(() => expect(document.querySelector<HTMLInputElement>('#share-entry')?.value).toBe('report.html'))
+    expect(document.querySelector<HTMLInputElement>('#share-title')?.value).toBe('report')
+    expect(document.querySelector('#share-current-theme')).toBeNull()
+    expect(document.body.textContent).toContain('直接按原始 HTML 展示')
+    expect(button('反馈收件箱').disabled).toBe(true)
+    expect(document.body.textContent).toContain('复制阅读链接')
+    expect(document.body.textContent).not.toContain('复制协作链接')
   })
   it('keeps a mirror without this device binding read-only', async () => {
     h.tabs.unshift(h.tabs.splice(1, 1)[0]); h.listed = []

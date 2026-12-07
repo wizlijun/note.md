@@ -175,4 +175,51 @@ describe('project references', () => {
     expect(result.files.map(f=>f.path)).toEqual(['a.md'])
     expect(result.issues.map(i=>i.kind).sort()).toEqual(['outside','private'])
   })
+  it('scans HTML entries and linked CSS files for local relative assets while skipping web/script schemes', async () => {
+    const encode = (mime: string, text: string) => `data:${mime};base64,${btoa(Array.from(new TextEncoder().encode(text), b => String.fromCharCode(b)).join(''))}`
+    const html = `<!doctype html><html><head>
+      <link rel="stylesheet" href="assets/style.css">
+      <style>.hero{background:url("annotated/bg.png")}</style>
+    </head><body>
+      <a href="annotated/shot.jpg"><img src="annotated/shot.jpg" srcset="annotated/shot.jpg 1x, annotated/shot@2x.jpg 2x" alt="中文"></a>
+      <a href="pages/detail.html#sec">详情</a>
+      <a href="javascript:void(0)">noop</a>
+      <a href="https://example.com/ext">ext</a>
+      <script src="assets/app.js"></script>
+      <img src="missing.png">
+    </body></html>`
+    const css = `@import "sub.css"; body { background-image: url('../annotated/css-bg.webp'); }`
+    const subCss = `/* url('ignored.png') */ @font-face { src: url('../fonts/app.woff2'); }`
+    const detailHtml = `<!doctype html><img src="../annotated/detail.jpg">`
+    const store: Record<string, ProjectFile> = {
+      'report.html': { path: 'report.html', hash: 'h1', bytes: html.length, dataUrl: encode('text/html', html) },
+      'assets/style.css': { path: 'assets/style.css', hash: 'h2', bytes: css.length, dataUrl: encode('text/css', css) },
+      'assets/sub.css': { path: 'assets/sub.css', hash: 'h3', bytes: subCss.length, dataUrl: encode('text/css', subCss) },
+      'assets/app.js': { path: 'assets/app.js', hash: 'h4', bytes: 10, dataUrl: encode('application/javascript', 'console.log(1)') },
+      'pages/detail.html': { path: 'pages/detail.html', hash: 'h5', bytes: detailHtml.length, dataUrl: encode('text/html', detailHtml) },
+      'annotated/shot.jpg': { path: 'annotated/shot.jpg', hash: 'h6', bytes: 1, dataUrl: 'data:image/jpeg;base64,AA==' },
+      'annotated/shot@2x.jpg': { path: 'annotated/shot@2x.jpg', hash: 'h7', bytes: 1, dataUrl: 'data:image/jpeg;base64,AA==' },
+      'annotated/bg.png': { path: 'annotated/bg.png', hash: 'h8', bytes: 1, dataUrl: 'data:image/png;base64,AA==' },
+      'annotated/css-bg.webp': { path: 'annotated/css-bg.webp', hash: 'h9', bytes: 1, dataUrl: 'data:image/webp;base64,AA==' },
+      'fonts/app.woff2': { path: 'fonts/app.woff2', hash: 'h10', bytes: 1, dataUrl: 'data:font/woff2;base64,AA==' },
+      'annotated/detail.jpg': { path: 'annotated/detail.jpg', hash: 'h11', bytes: 1, dataUrl: 'data:image/jpeg;base64,AA==' },
+    }
+    const result = await scanProject('report.html', [], async path => {
+      if (store[path]) return store[path]
+      throw new Error(`NOT_FOUND: ${path}`)
+    })
+    expect(result.files.map(f => f.path).sort()).toEqual(Object.keys(store).sort())
+    expect(result.issues).toHaveLength(1)
+    expect(result.issues[0]).toMatchObject({ from: 'report.html', target: 'missing.png', kind: 'missing', severity: 'warning' })
+    expect(isBlockingReferenceIssue(result.issues[0])).toBe(false)
+  })
+  it('blocks absolute local paths inside HTML entries', async () => {
+    const html = '<img src="/Users/me/secret.png">'
+    const result = await scanProject('report.html', [], async path => ({
+      path, hash: 'h', bytes: html.length, dataUrl: `data:text/html;base64,${btoa(html)}`,
+    }))
+    expect(result.issues).toHaveLength(1)
+    expect(result.issues[0]).toMatchObject({ kind: 'outside', severity: 'error' })
+    expect(isBlockingReferenceIssue(result.issues[0])).toBe(true)
+  })
 })

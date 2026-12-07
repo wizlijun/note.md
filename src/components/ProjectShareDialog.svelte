@@ -9,7 +9,7 @@
   import { pickSaveFile } from '../lib/dialogs'
   import { openSettings, uiState } from '../lib/ui-state.svelte'
   import { modalFocus } from '../lib/ui/modal-focus'
-  import { scanProject, isBlockingReferenceIssue, type ReferenceIssue } from '../lib/project-share/references'
+  import { scanProject, isBlockingReferenceIssue, isHtmlPath, isProjectEntryPath, type ReferenceIssue } from '../lib/project-share/references'
   import { projectCommand, projectIdentities, listProjects, createProject, deleteProject, cancelProjectDeletion, publishProject, collaborationLink, pullProjectFeedback, stopProjectShare, rememberProjectLocation, type ProjectIdentity, type ProjectPublishProgress } from '../lib/project-share/host'
   import { normalizeShareTitle } from '../lib/project-share/title'
   import type { ProjectFile, ProjectInfo, ProjectSummary, LocalFeedback } from '../lib/project-share/types'
@@ -47,6 +47,7 @@
   let mirror = $state<{ path: string; source: ProjectFile; mirror: ProjectFile } | null>(null)
 
   const pulling = $derived(!!info && pullingFor === info.project_id)
+  const isHtmlProject = $derived(!!info && isHtmlPath(info.entry))
   const identity = $derived(info ? projects[info.project_id] : undefined)
   const blocking = $derived(issues.filter(isBlockingReferenceIssue))
   const pending = $derived(identity?.pending)
@@ -141,33 +142,36 @@
     rememberProject(opened)
     if (opened.error) error = opened.error
     if (opened.orphaned) { notice = '本机绑定已不存在，仍可停止远端分享或移除残留分享记录。'; return }
-    try { inbox = await projectCommand<LocalFeedback[]>('inbox', { project_id: opened.project_id }) }
-    catch (e) { cloudError = String(e) }
+    const htmlEntry = isHtmlPath(opened.entry)
+    if (!htmlEntry) {
+      try { inbox = await projectCommand<LocalFeedback[]>('inbox', { project_id: opened.project_id }) }
+      catch (e) { cloudError = String(e) }
+    }
     if (!managementOnly) {
       try { await scan(opened.files.length ? new Set(opened.files) : undefined) }
       catch (e) { managementOnly = true; error = String(e) }
     }
-    if (!opened.deleting) void checkFeedback()
+    if (!opened.deleting && !htmlEntry) void checkFeedback()
   }
   async function showCurrentDocument(restore = true) {
     await clearProject()
     currentTabId = activeTab()?.id ?? ''
     const tab = tabs.find(tab => tab.id === currentTabId)
-    const markdown = tab && (tab.filePath ? /\.(md|markdown|mdown|mkd|mdx)$/i.test(tab.filePath) : tab.kind === 'markdown')
-    currentDocument = markdown ? { name: tab.title || tab.filePath.split('/').at(-1) || '未命名文档', path: tab.filePath } : null
+    const supported = tab && (tab.filePath ? isProjectEntryPath(tab.filePath) : tab.kind === 'markdown' || tab.kind === 'html')
+    currentDocument = supported ? { name: tab.title || tab.filePath.split('/').at(-1) || '未命名文档', path: tab.filePath } : null
     currentReadOnly = false
-    if (!markdown || !tab) return
+    if (!supported || !tab) return
     await refreshSotvault()
     const record = sotvaultStore.records.find(record => record.vault_path === tab.filePath && record.project_id)
     if (record) {
       if (projectList.some(project => project.project_id === record.project_id && !project.orphaned)) await loadProject(record.project_id!)
-      else { currentReadOnly = true; notice = '这是没有本机项目绑定的同步镜像，只可阅读；请选择原始 Markdown 文档。' }
+      else { currentReadOnly = true; notice = '这是没有本机项目绑定的同步镜像，只可阅读；请选择原始 Markdown 或 HTML 文档。' }
       return
     }
     await loadVaultSettings()
     const syncRoot = vaultSettings.vaultPath && `${vaultSettings.vaultPath.replace(/\/$/, '')}/${vaultSettings.syncDir}`
     if (tab.filePath && syncRoot && isUnder(tab.filePath, syncRoot)) {
-      currentReadOnly = true; notice = '同步镜像不能创建新项目，请选择原始 Markdown 文档。'; return
+      currentReadOnly = true; notice = '同步镜像不能创建新项目，请选择原始 Markdown 或 HTML 文档。'; return
     }
     const matching = projectList.filter(project => !project.orphaned && entryPath(project) === tab.filePath)
     if (matching.length === 1 && restore) await loadProject(matching[0].project_id)
@@ -200,18 +204,18 @@
     }
     window.dispatchEvent(new CustomEvent('notemd:flush-doc', { detail: { tabId } }))
     if (!tab.filePath) {
-      const path = await pickSaveFile('untitled.md')
+      const path = await pickSaveFile(tab.kind === 'html' ? 'untitled.html' : 'untitled.md')
       if (!path) return
       await saveAs(tabId, path)
     } else if (isDirty(tabId)) await saveTab(tabId)
     const saved = tabs.find(tab => tab.id === tabId)
     if (!saved?.filePath || isDirty(tabId)) throw new Error('当前文档未保存，尚未创建项目。')
-    if (!/\.(md|markdown|mdown|mkd|mdx)$/i.test(saved.filePath)) throw new Error('请选择 Markdown 文档。')
+    if (!isProjectEntryPath(saved.filePath)) throw new Error('请选择 Markdown 或 HTML 文档。')
     currentDocument = { name: saved.title || saved.filePath.split('/').at(-1) || '未命名文档', path: saved.filePath }
     await createFromPath(saved.filePath)
   }
   async function chooseDocument() {
-    const picked = await open({ multiple: false, title: '选择 Markdown 文档', filters: [{ name: 'Markdown', extensions: ['md', 'markdown', 'mdown', 'mkd', 'mdx'] }] })
+    const picked = await open({ multiple: false, title: '选择 Markdown 或 HTML 文档', filters: [{ name: 'Markdown / HTML', extensions: ['md', 'markdown', 'mdown', 'mkd', 'mdx', 'html', 'htm'] }] })
     if (typeof picked !== 'string') return
     const tab = tabs.find(tab => tab.filePath === picked)
     if (tab) {
@@ -476,7 +480,7 @@
             <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M5 2.5h6l4 4v11H5zM11 2.5v4h4M8 10h4M8 13h4" /></svg>
             <span>分享内容</span>
           </button>
-          <button class:active={page === 'feedback'} aria-current={page === 'feedback' ? 'page' : undefined} disabled={locked || !info || !!info.orphaned || !!info.deleting} onclick={() => { void changePage('feedback') }}>
+          <button class:active={page === 'feedback'} aria-current={page === 'feedback' ? 'page' : undefined} disabled={locked || !info || !!info.orphaned || !!info.deleting || isHtmlProject} onclick={() => { void changePage('feedback') }}>
             <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M3 3.5h14v10H8l-4 3v-3H3zM6 7h8M6 10h5" /></svg>
             <span>反馈收件箱</span>{#if pendingFeedback}<span class="count" aria-label={`${pendingFeedback} 份待审阅`}>{pendingFeedback}</span>{/if}
           </button>
@@ -518,8 +522,12 @@
               <label class="field-row" for="share-entry"><span>入口文档</span><input id="share-entry" readonly value={info.entry} /></label>
               <p class="desc">从这篇文档开始，包含你勾选的引用文档和资源。</p>
               <label class="field-row" for="share-title"><span>分享标题</span><input id="share-title" bind:value={shareTitle} readonly={!!pending} disabled={locked || !!info.deleting || !!info.orphaned} /></label>
-              <label class="theme-option"><input id="share-current-theme" type="checkbox" bind:checked={useCurrentTheme} disabled={locked || !!pending || !!info.deleting || !!info.orphaned} />使用当前主题</label>
-              <p class="desc">取消后使用应用内置的默认正文主题。</p>
+              {#if isHtmlProject}
+                <p class="desc">HTML 入口将直接按原始 HTML 展示，不经过 Markdown 渲染，已勾选的本地相对资源会自动内联。</p>
+              {:else}
+                <label class="theme-option"><input id="share-current-theme" type="checkbox" bind:checked={useCurrentTheme} disabled={locked || !!pending || !!info.deleting || !!info.orphaned} />使用当前主题</label>
+                <p class="desc">取消后使用应用内置的默认正文主题。</p>
+              {/if}
               {#if pending}<p class="message warning">{pending.phase === 'preparing' || pending.phase === 'full' ? '入口链接已就绪，完整项目尚未同步完成。重试会继续本次批准范围；源文件变化时需要先处理。' : `上次发布结果尚未确认。重试会发送已冻结的原包（入口 ${pending.entry}），不包含此后编辑的内容。`}</p>{/if}
               {#if managementOnly && !pending}<p class="message warning">源文件暂时不可用。仍可管理分享和本机反馈；修复源文件后重新扫描才能发布。</p>{/if}
             </section>
@@ -544,7 +552,11 @@
               <section>
                 <div class="section-heading"><h3>分享链接</h3><span class="section-meta">{identity?.expiresAt === null ? '长期有效' : identity?.expiresAt ? `有效期至 ${formatDate(identity.expiresAt)}` : ''}</span></div>
                 <div class="field-row"><label for="share-read-link">阅读链接</label><input id="share-read-link" readonly value={shareUrl} /><button onclick={() => { void copy(shareUrl).catch(e => { error = String(e) }) }}>复制阅读链接</button></div>
-                <div class="collaboration-row"><p class="desc">协作链接允许对方编辑和标注，修改由你审阅后合入。</p><button disabled={!editableLink} onclick={() => { void copy(editableLink).catch(e => { error = String(e) }) }}>复制协作链接</button></div>
+                {#if isHtmlProject}
+                  <p class="desc">HTML 直接展示模式仅提供阅读链接，不包含协作编辑栏。</p>
+                {:else}
+                  <div class="collaboration-row"><p class="desc">协作链接允许对方编辑和标注，修改由你审阅后合入。</p><button disabled={!editableLink} onclick={() => { void copy(editableLink).catch(e => { error = String(e) }) }}>复制协作链接</button></div>
+                {/if}
               </section>
             {/if}
             <section class="project-management">
@@ -569,7 +581,7 @@
         {:else}
           <div class="empty-state">
             <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M10 5h18l10 10v28H10zM28 5v10h10M18 25h12M18 32h12" /></svg>
-            <h3>{currentDocument ? currentDocument.name : '选择 Markdown 文档'}</h3>
+            <h3>{currentDocument ? currentDocument.name : '选择 Markdown 或 HTML 文档'}</h3>
             {#if currentDocument}
               <p class="path">{currentDocument.path || '未命名文档，创建前会先另存为。'}</p>
               <p>以这篇文档所在文件夹为引用基准，只分享批准的文档和资源。</p>
@@ -577,7 +589,7 @@
                 <button disabled={locked || currentReadOnly} onclick={() => run(createCurrentProject)}>创建项目</button>
                 <button class="primary" disabled={locked || currentReadOnly} onclick={() => run(createCurrentProject)}>分享为项目…</button>
               </div>
-            {:else}<p>打开或选择一篇 Markdown，即可预览它的分享范围。</p>{/if}
+            {:else}<p>打开或选择一篇 Markdown 或 HTML 文档，即可预览它的分享范围。</p>{/if}
             <p class="desc">项目先保存为本机草稿，核对预览后再发布。原文档保留原位。</p>
           </div>
         {/if}

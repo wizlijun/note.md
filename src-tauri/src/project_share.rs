@@ -290,6 +290,14 @@ pub(crate) fn is_md(path: &str) -> bool {
         .iter()
         .any(|e| path.to_lowercase().ends_with(e))
 }
+pub(crate) fn is_html(path: &str) -> bool {
+    [".html", ".htm"]
+        .iter()
+        .any(|e| path.to_lowercase().ends_with(e))
+}
+pub(crate) fn is_entry(path: &str) -> bool {
+    is_md(path) || is_html(path)
+}
 fn io_error(error: std::io::Error) -> String {
     if error.kind() == std::io::ErrorKind::NotFound { format!("NOT_FOUND: {error}") }
     else { format!("UNREADABLE: {error}") }
@@ -482,11 +490,26 @@ fn mime(path: &str) -> &'static str {
         .to_ascii_lowercase()
         .as_str()
     {
+        "html" | "htm" => "text/html",
+        "css" => "text/css",
+        "js" | "mjs" => "application/javascript",
+        "json" => "application/json",
         "png" => "image/png",
         "jpg" | "jpeg" => "image/jpeg",
         "gif" => "image/gif",
         "webp" => "image/webp",
+        "avif" => "image/avif",
+        "bmp" => "image/bmp",
+        "ico" => "image/x-icon",
         "svg" => "image/svg+xml",
+        "woff2" => "font/woff2",
+        "woff" => "font/woff",
+        "ttf" => "font/ttf",
+        "otf" => "font/otf",
+        "mp4" => "video/mp4",
+        "webm" => "video/webm",
+        "mp3" => "audio/mpeg",
+        "wav" => "audio/wav",
         "pdf" => "application/pdf",
         _ => "application/octet-stream",
     }
@@ -678,7 +701,7 @@ impl ProjectStore {
     }
     fn open_locked(&self, source: &Path, entry: &str) -> Result<ProjectInfo> {
         let file = self.source_path(source, entry)?;
-        if !is_md(entry) { return Err("entry must be Markdown".into()); }
+        if !is_entry(entry) { return Err("entry must be Markdown or HTML".into()); }
         let mut bindings = self.bindings()?;
         let mut matches = vec![];
         for binding in &bindings {
@@ -5459,6 +5482,82 @@ mod tests {
         std::fs::remove_dir_all(Path::new(&p.mirror_root).join(".notemd")).unwrap();
         std::os::unix::fs::symlink(t.path(), Path::new(&p.mirror_root).join(".notemd")).unwrap();
         assert!(s.inbox(&p.project_id).is_err());
+    }
+
+    #[test]
+    fn project_share_supports_html_entries_and_web_asset_mimes() {
+        let t = tempfile::tempdir().unwrap();
+        let vault = t.path().join("vault");
+        let state = t.path().join("state");
+        let src = t.path().join("report");
+        std::fs::create_dir_all(&vault).unwrap();
+        std::fs::create_dir_all(&state).unwrap();
+        std::fs::create_dir_all(src.join("assets")).unwrap();
+        let html_body = "<!doctype html><html><head><link rel=\"stylesheet\" href=\"assets/app.css\"></head><body><h1>报告</h1><script src=\"assets/app.js\"></script></body></html>";
+        std::fs::write(src.join("index.html"), html_body).unwrap();
+        std::fs::write(src.join("alt.htm"), "<p>htm</p>").unwrap();
+        std::fs::write(src.join("notes.txt"), "plain").unwrap();
+        std::fs::write(src.join("assets/app.css"), "body{color:#111}").unwrap();
+        std::fs::write(src.join("assets/app.js"), "console.log(1)").unwrap();
+
+        let store = ProjectStore::new(vault, state);
+        assert!(store.create(src.join("notes.txt").to_str().unwrap()).is_err());
+
+        let info = store.create(src.join("index.html").to_str().unwrap()).unwrap();
+        assert_eq!(info.entry, "index.html");
+        let htm_info = store.create(src.join("alt.htm").to_str().unwrap()).unwrap();
+        assert_eq!(htm_info.entry, "alt.htm");
+
+        let entry_file = store.read(&info.project_id, "index.html").unwrap();
+        assert!(entry_file.markdown.is_none());
+        assert!(entry_file.data_url.as_deref().unwrap().starts_with("data:text/html;base64,"));
+
+        let css_file = store.read(&info.project_id, "assets/app.css").unwrap();
+        assert!(css_file.data_url.as_deref().unwrap().starts_with("data:text/css;base64,"));
+
+        let js_file = store.read(&info.project_id, "assets/app.js").unwrap();
+        assert!(js_file.data_url.as_deref().unwrap().starts_with("data:application/javascript;base64,"));
+
+        let snap = store
+            .snapshot(
+                &info.project_id,
+                vec!["index.html".into(), "assets/app.css".into(), "assets/app.js".into()],
+                [
+                    ("index.html".into(), entry_file.hash.clone()),
+                    ("assets/app.css".into(), css_file.hash.clone()),
+                    ("assets/app.js".into(), js_file.hash.clone()),
+                ]
+                .into(),
+            )
+            .unwrap();
+        assert_eq!(snap.entry, "index.html");
+        assert_eq!(snap.files.len(), 3);
+        store.bundle(&info.project_id, &snap.snapshot_id, html_body).unwrap();
+        let pub_info = store
+            .published(&info.project_id, &snap.snapshot_id, "https://share.test/report")
+            .unwrap();
+        assert_eq!(pub_info.url.as_deref(), Some("https://share.test/report"));
+
+        // Non-Markdown HTML entries cannot be edited through Markdown feedback.
+        let fb = FeedbackEnvelope {
+            payload: ProjectFeedbackPayload::V1(ProjectFeedback {
+                schema_version: 1,
+                project_id: info.project_id.clone(),
+                snapshot_id: snap.snapshot_id.clone(),
+                submission_id: "sub-html".into(),
+                edits: vec![Edit {
+                    path: "index.html".into(),
+                    base_hash: entry_file.hash,
+                    after_markdown: "tampered".into(),
+                }],
+                annotations: vec![],
+                name: None,
+            }),
+            request_hash: "0".repeat(64),
+            received_at: "2026-12-07T00:00:00Z".into(),
+        };
+        let local = store.feedback(&info.project_id, fb).unwrap();
+        assert_eq!(local.status, "quarantined");
     }
 }
 

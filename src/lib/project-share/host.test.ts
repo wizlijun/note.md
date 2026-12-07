@@ -6,7 +6,7 @@ import { anchor, propose } from '../share-merge'
 import { createProjectReview } from './review.svelte'
 import { buildProjectReceipt } from './receipt'
 
-const mocks = vi.hoisted(() => ({ invoke: vi.fn(), fetch: vi.fn(), save: vi.fn(), data: {} as Record<string, any>, events: [] as string[], baseUrl: 'https://share.test', render: vi.fn(), bundle: vi.fn(), capture: vi.fn(), archive: vi.fn(), kit: vi.fn() }))
+const mocks = vi.hoisted(() => ({ invoke: vi.fn(), fetch: vi.fn(), save: vi.fn(), data: {} as Record<string, any>, events: [] as string[], baseUrl: 'https://share.test', render: vi.fn(), bundle: vi.fn(), htmlBundle: vi.fn(), capture: vi.fn(), archive: vi.fn(), kit: vi.fn() }))
 vi.mock('@tauri-apps/api/core', () => ({ invoke: mocks.invoke }))
 vi.mock('@tauri-apps/plugin-store', () => ({ Store: { load: async () => ({
   get: async (key: string) => structuredClone(mocks.data[key]),
@@ -15,6 +15,7 @@ vi.mock('@tauri-apps/plugin-store', () => ({ Store: { load: async () => ({
 }) } }))
 vi.mock('../settings.svelte', () => ({ getPluginScopedKey: (key: string) => ({ 'share.baseUrl': mocks.baseUrl, 'share.apiKey': 'owner', 'share.defaultExpiry': '7d' })[key] }))
 vi.mock('./bundle', () => ({ buildProjectBundle: mocks.bundle }))
+vi.mock('./html-bundle', () => ({ buildHtmlProjectBundle: mocks.htmlBundle }))
 vi.mock('./presentation', () => ({ captureProjectTheme: mocks.capture, renderProjectPresentation: mocks.render }))
 vi.mock('./archive', () => ({ buildProjectArchive: mocks.archive }))
 vi.mock('./editor-kit', () => ({ installedProjectEditorKit: mocks.kit }))
@@ -983,5 +984,44 @@ describe('frozen publication editor kit choice', () => {
     await publishProject(info, [file])
     expect(mocks.kit).toHaveBeenCalledTimes(2)
     for (const call of mocks.bundle.mock.calls) expect(call[2].editorKit).toEqual(kit('b'))
+  })
+})
+
+describe('HTML project direct publication', () => {
+  it('publishes HTML entries directly via buildHtmlProjectBundle without Markdown rendering, theme capture or editor kit', async () => {
+    const htmlInfo: ProjectInfo = { project_id: 'project_html', sourceRoot: '/report', mirrorRoot: '/vault/sync/project_html', entry: 'report.html', files: [] }
+    const htmlFile = { path: 'report.html', hash: 'b'.repeat(64), bytes: 20, dataUrl: 'data:text/html;base64,PGgxPk9LPC9oMT4=' }
+    const imgFile = { path: 'annotated/shot.jpg', hash: 'c'.repeat(64), bytes: 4, dataUrl: 'data:image/jpeg;base64,AAAA' }
+    mocks.htmlBundle.mockReset().mockImplementation((snap: ProjectSnapshot) => `<!doctype html><html><body>${snap.files.map(f => f.path).join(',')}</body></html>`)
+    mocks.capture.mockClear(); mocks.render.mockClear(); mocks.bundle.mockClear(); mocks.kit.mockClear()
+
+    const prevInvoke = mocks.invoke.getMockImplementation()
+    const bundles = new Map<string, string>()
+    let snapSeq = 0
+    mocks.invoke.mockImplementation(async (_command: string, args: any) => {
+      const req = args.request
+      if (req.project_id !== htmlInfo.project_id) return prevInvoke?.(_command, args)
+      if (req.op === 'get') return htmlInfo
+      if (req.op === 'snapshot') {
+        const id = `html-snap-${++snapSeq}`
+        return { schemaVersion: 2, project_id: htmlInfo.project_id, snapshotId: id, entry: htmlInfo.entry, files: req.paths.map((p: string) => p === 'report.html' ? htmlFile : imgFile) }
+      }
+      if (req.op === 'snapshot-get') return { schemaVersion: 2, project_id: htmlInfo.project_id, snapshotId: req.snapshotId, entry: htmlInfo.entry, files: [htmlFile, imgFile] }
+      if (req.op === 'bundle') { bundles.set(req.snapshotId, req.html); return null }
+      if (req.op === 'bundle-get') return bundles.get(req.snapshotId)
+      if (req.op === 'published') return { ...htmlInfo, publishedSnapshotId: req.snapshotId, url: req.url }
+      if (req.op === 'feedback-list-readonly') return []
+      throw new Error(`unexpected op: ${req.op}`)
+    })
+
+    const published = await publishProject(htmlInfo, [htmlFile, imgFile], '测试报告')
+    expect(published.info.url).toMatch(/^https:\/\/share\.test\//)
+    expect(mocks.capture).not.toHaveBeenCalled()
+    expect(mocks.render).not.toHaveBeenCalled()
+    expect(mocks.bundle).not.toHaveBeenCalled()
+    expect(mocks.kit).not.toHaveBeenCalled()
+    expect(mocks.htmlBundle).toHaveBeenCalledTimes(2)
+    expect(mocks.htmlBundle.mock.calls[0][0].files.map((f: any) => f.path)).toEqual(['report.html'])
+    expect(mocks.htmlBundle.mock.calls[1][0].files.map((f: any) => f.path)).toEqual(['report.html', 'annotated/shot.jpg'])
   })
 })
