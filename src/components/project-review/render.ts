@@ -20,6 +20,7 @@ export async function renderReviewMarkdown(text: string): Promise<string> {
     sanitizeHtml: raw => DOMPurify.sanitize(raw, options),
   })
   const fragment = DOMPurify.sanitize(html, { ...options, RETURN_DOM_FRAGMENT: true })
+  if (!fragment) return ''
   for (const img of fragment.querySelectorAll('img')) {
     const url = approvedUrl(img.getAttribute('src') ?? '')
     const placeholder = document.createElement(url ? 'button' : 'span')
