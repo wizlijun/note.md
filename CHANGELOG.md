@@ -7,6 +7,8 @@ For the full commit history, see the git log.
 
 ## Unreleased
 
+## v6.1207.1 — 2026-12-07
+
 - **Project Share now supports sharing HTML files directly without Markdown rendering.** Open or pick an `.html`/`.htm` entry in Share Project to scan and select its local images, stylesheets, scripts, and linked HTML pages; published links serve the original HTML directly with approved local relative assets inlined (no reader shell, theme wrapper, or collaboration bar).
 - **New AGY Agent (`notemd.agy-agent`) plugin runs Antigravity CLI (`agy`) headlessly against your Vault.** Stream tasks live in its window or run detached via `notemd agy-agent <task> [-p ...] [--wait]`, with isolated per-run `--settings` sandboxing across note answers, Smart Search planning/summaries/research, ebook reading & topic design, governed document review, Next kickoff, Agency, and Strata.
 
