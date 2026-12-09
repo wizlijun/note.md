@@ -80,8 +80,8 @@ importers:
         specifier: ^2.2.4
         version: 2.2.4(marked@18.4.1)
       marked-katex-extension:
-        specifier: ^5.1.8
-        version: 5.1.8(katex@0.16.47)(marked@18.4.1)
+        specifier: ^5.1.13
+        version: 5.1.13(katex@0.16.47)(marked@18.4.1)
       mermaid:
         specifier: 11.17.2
         version: 11.17.2
@@ -2137,10 +2137,10 @@ packages:
     peerDependencies:
       marked: '>=4 <19'
 
-  marked-katex-extension@5.1.8:
-    resolution: {integrity: sha512-TsV9OCHHDjVBf4IH0RSjLs4Eqsjj8HGfmVCKlimrS391EtBBxzXj2gBYdF9tY7f7oXu9tb1kHV86ExJsG3iMhw==}
+  marked-katex-extension@5.1.13:
+    resolution: {integrity: sha512-+6gVygGg5at9g+YsuIQZk7XcAc6Pg1P0grEJKEWvF7DAwceZ7ZIvU0fhQe6auUqSbnPmSjJxZuICdSCdbGaFRw==}
     peerDependencies:
-      katex: '>=0.16 <0.17'
+      katex: '>=0.16 <0.19'
       marked: '>=4 <19'
 
   marked@16.4.2:
@@ -3850,7 +3850,7 @@ snapshots:
     dependencies:
       marked: 18.4.1
 
-  marked-katex-extension@5.1.8(katex@0.16.47)(marked@18.4.1):
+  marked-katex-extension@5.1.13(katex@0.16.47)(marked@18.4.1):
     dependencies:
       katex: 0.16.47
       marked: 18.4.1

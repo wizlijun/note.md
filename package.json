@@ -47,7 +47,7 @@
     "katex": "^0.16.47",
     "marked": "^18.4.1",
     "marked-highlight": "^2.2.4",
-    "marked-katex-extension": "^5.1.8",
+    "marked-katex-extension": "^5.1.13",
     "mermaid": "11.17.2",
     "mermaid-mini": "github:wizlijun/mermaid-mini#prebuilt-v11.14.0-mdeditor.1",
     "pele": "1.6.0",
