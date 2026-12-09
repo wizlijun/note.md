@@ -43,7 +43,7 @@
     "@xyflow/svelte": "1.6.6",
     "dompurify": "3.5.1",
     "fflate": "^0.8.3",
-    "highlight.js": "^11.11.1",
+    "highlight.js": "^11.12.0",
     "katex": "^0.16.47",
     "marked": "^18.4.1",
     "marked-highlight": "^2.2.4",
