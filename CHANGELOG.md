@@ -7,6 +7,8 @@ For the full commit history, see the git log.
 
 ## Unreleased
 
+- Updated the Markdown reading-view renderers: Pele 1.13.0 (diagrams), marked 18.4.1, highlight.js 11.12.0 and marked-katex-extension 5.1.13. Diagram nodes given a custom fill with `style` or `classDef` now switch their label text to light or dark automatically so it stays readable on that fill. KaTeX stays on 0.16.x for now.
+
 ## v6.1207.1 — 2026-12-07
 
 - **Project Share now supports sharing HTML files directly without Markdown rendering.** Open or pick an `.html`/`.htm` entry in Share Project to scan and select its local images, stylesheets, scripts, and linked HTML pages; published links serve the original HTML directly with approved local relative assets inlined (no reader shell, theme wrapper, or collaboration bar).
