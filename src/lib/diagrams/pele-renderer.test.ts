@@ -96,13 +96,19 @@ describe('shared Pele renderer', () => {
     expect(root.style.fontFamily).toContain('--pele-font')
     expect(root.style.getPropertyValue('--pele-fg')).toBe('#eeeeee')
   })
-  it.each(['title', 'heading', 'bold'])('prevents the %s weight from inheriting a resource paint', name => {
-    const variable = `--pele-${name}-weight`
-    const spy = vi.spyOn(pele, 'render').mockReturnValue({ type: 'flowchart', width: 10, height: 10, links: [],
+  it.each([['#333333', '--pele-fg-on-dark', '#ffffff'], ['#ffdddd', '--pele-fg-on-light', '#1f1f1f']])('keeps the contrast label fill for a node styled %s', (fill, variable, color) => {
+    const root = svg(render(`flowchart TD\n A[Styled] --> B[Plain]\n style A fill:${fill}`, { appearance: dark })) as unknown as SVGElement
+    const label = [...root.querySelectorAll('text')].find(text => text.textContent?.includes('Styled'))
+    expect(label?.getAttribute('fill')).toContain(`var(${variable}`)
+    expect(root.style.getPropertyValue(variable)).toBe(color)
+  })
+  it.each(['title-weight', 'heading-weight', 'bold-weight', 'fg-on-light', 'fg-on-dark'])('prevents --pele-%s from inheriting a resource paint', name => {
+    const variable = `--pele-${name}`
+    const spy = vi.spyOn(pele, 'render').mockReturnValue({ type: 'flowchart', mermaidType: 'flowchart-v2', width: 10, height: 10, links: [],
       svg: `<svg xmlns="http://www.w3.org/2000/svg" style="${variable}:inherit!important"><rect width="10" height="10" fill="var(${variable})"/></svg>` })
     try {
       const root = svg(render(flow)) as unknown as SVGElement
-      expect(root.style.getPropertyValue(variable)).toBe('bold')
+      expect(root.style.getPropertyValue(variable)).toBe(name.endsWith('weight') ? 'bold' : name === 'fg-on-dark' ? '#ffffff' : '#1f1f1f')
       expect(root.style.getPropertyPriority(variable)).toBe('')
       expect(root.querySelector('rect:not([aria-hidden])')?.getAttribute('fill')).toBe(`var(${variable})`)
     } finally { spy.mockRestore() }
@@ -112,7 +118,7 @@ describe('shared Pele renderer', () => {
     'var(--pele-heading-weight,var(--hostile-paint))',
     'var(--pele-bold-weight-resource)',
   ])('rejects unsafe resources or unknown variables around weight paints: %s', fill => {
-    const spy = vi.spyOn(pele, 'render').mockReturnValue({ type: 'flowchart', width: 10, height: 10, links: [],
+    const spy = vi.spyOn(pele, 'render').mockReturnValue({ type: 'flowchart', mermaidType: 'flowchart-v2', width: 10, height: 10, links: [],
       svg: `<svg xmlns="http://www.w3.org/2000/svg"><rect width="10" height="10" fill="${fill}"/></svg>` })
     try {
       const result = render(flow), root = svg(result)
@@ -154,7 +160,7 @@ describe('shared Pele renderer', () => {
     expect(svg(render(code, { links: true })).querySelector('a')?.getAttribute('href')).toBe('https://example.com/')
   })
   it('filters hostile generated output and preserves local SVG references', () => {
-    const spy = vi.spyOn(pele, 'render').mockReturnValue({type:'flowchart', width:10, height:10, links:[], svg:`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><style>@import 'https://evil.test/a'; .x {fill:url(https://evil.test/b)}</style><script>alert(1)</script><image href="https://evil.test/c"/><foreignObject>bad</foreignObject><defs><marker id="safe"><path d="M0 0"/></marker></defs><path marker-end="url(#safe)" style="fill:url(https://evil.test/d)"/><use href="https://evil.test/e#id"/><a href="javascript:alert(1)">bad</a></svg>`})
+    const spy = vi.spyOn(pele, 'render').mockReturnValue({type:'flowchart', mermaidType:'flowchart-v2', width:10, height:10, links:[], svg:`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><style>@import 'https://evil.test/a'; .x {fill:url(https://evil.test/b)}</style><script>alert(1)</script><image href="https://evil.test/c"/><foreignObject>bad</foreignObject><defs><marker id="safe"><path d="M0 0"/></marker></defs><path marker-end="url(#safe)" style="fill:url(https://evil.test/d)"/><use href="https://evil.test/e#id"/><a href="javascript:alert(1)">bad</a></svg>`})
     try {
       const result = render(flow)
       const root = svg(result)
@@ -167,15 +173,15 @@ describe('shared Pele renderer', () => {
     } finally { spy.mockRestore() }
   })
   it('rejects generated output above the output budget', () => {
-    const spy = vi.spyOn(pele, 'render').mockReturnValue({type:'flowchart', width:10, height:10, links:[], svg:`<svg xmlns="http://www.w3.org/2000/svg"><text>${'x'.repeat(4_000_000)}</text></svg>`})
+    const spy = vi.spyOn(pele, 'render').mockReturnValue({type:'flowchart', mermaidType:'flowchart-v2', width:10, height:10, links:[], svg:`<svg xmlns="http://www.w3.org/2000/svg"><text>${'x'.repeat(4_000_000)}</text></svg>`})
     try { expect(() => render(flow)).toThrow(/output.*limit/i) } finally { spy.mockRestore() }
   })
   it('rejects CSS resource functions even when they omit url()', () => {
-    const spy = vi.spyOn(pele, 'render').mockReturnValue({type:'flowchart', width:10, height:10, links:[], svg:`<svg xmlns="http://www.w3.org/2000/svg"><rect style='background:image-set("relative.png" 1x)'/></svg>`})
+    const spy = vi.spyOn(pele, 'render').mockReturnValue({type:'flowchart', mermaidType:'flowchart-v2', width:10, height:10, links:[], svg:`<svg xmlns="http://www.w3.org/2000/svg"><rect style='background:image-set("relative.png" 1x)'/></svg>`})
     try { expect(render(flow)).not.toContain('relative.png') } finally { spy.mockRestore() }
   })
   it('prevents inherited CSS variables from supplying external resources', () => {
-    const spy = vi.spyOn(pele, 'render').mockReturnValue({type:'flowchart', width:10, height:10, links:[], svg:`<svg xmlns="http://www.w3.org/2000/svg"><rect fill="var(--hostile-paint)"/></svg>`})
+    const spy = vi.spyOn(pele, 'render').mockReturnValue({type:'flowchart', mermaidType:'flowchart-v2', width:10, height:10, links:[], svg:`<svg xmlns="http://www.w3.org/2000/svg"><rect fill="var(--hostile-paint)"/></svg>`})
     try { expect(render(flow)).not.toContain('--hostile-paint') } finally { spy.mockRestore() }
   })
   it('suppresses external resources, images, scripts and unsafe style', () => {

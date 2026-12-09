@@ -26,7 +26,7 @@ const outputLimit = 4_000_000
 // remain useful for SVG markers and gradients; all other URL paints are removed.
 function safePaint(value: string): boolean {
   const variables = [...value.matchAll(/var\(\s*(--[\w-]+)/g)]
-  if (variables.some(([, name]) => !/^--(?:_(?:a|b|bg|c|fg|fm|hw|l|m|r|s|tw|w)|pele-(?:bg|fg|muted|line|surface|surface-alt|border|accent|critical|error|font|font-mono|(?:title|heading|bold)-weight|radius|series-[1-8]))$/.test(name))) return false
+  if (variables.some(([, name]) => !/^--(?:_(?:a|b|bg|c|fg|fm|hw|l|m|r|s|tw|w)|pele-(?:bg|fg|fg-on-(?:dark|light)|muted|line|surface|surface-alt|border|accent|critical|error|font|font-mono|(?:title|heading|bold)-weight|radius|series-[1-8]))$/.test(name))) return false
   return !/[\\]|\/\*|@import|(?:image-set|image|src)\s*\(/i.test(value)
     && !/url\s*\(/i.test(value.replace(/url\(\s*["']?#[\w:.-]+["']?\s*\)/gi, ''))
 }
@@ -120,6 +120,10 @@ export function renderPeleSvg(code: string, options: PeleRenderOptions = {}): st
   // Keep typography self-contained; these allowed variables cannot inherit resource paints.
   for (const role of ['title', 'heading', 'bold']) style.setProperty(`--pele-${role}-weight`, 'bold')
   style.setProperty('--pele-radius', '4px')
+  // Pele >= 1.13 picks one of these for labels on author-styled fills (style/classDef fill:).
+  // Pin Pele's own defaults so a host page cannot inherit a resource paint into them.
+  style.setProperty('--pele-fg-on-light', '#1f1f1f')
+  style.setProperty('--pele-fg-on-dark', '#ffffff')
   style.setProperty('background-color', 'var(--pele-bg)')
   const background = document.createElementNS('http://www.w3.org/2000/svg', 'rect')
   background.setAttribute('width', '100%')
