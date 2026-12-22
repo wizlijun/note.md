@@ -2192,7 +2192,7 @@ fn bootstrap_themes(app: &tauri::AppHandle) -> Result<(), String> {
     ensure_dirs(app)?;
     let res_dir = app.path().resource_dir().map_err(|e| e.to_string())?.join("resources").join("themes");
     let themes = themes_dir(app)?;
-    themes::migration::copy_built_ins_if_missing(&res_dir, &themes, BUILT_IN_THEME_IDS)?;
+    themes::migration::sync_built_ins(&res_dir, &themes, BUILT_IN_THEME_IDS)?;
     let _ = themes::commands::theme_recompile_all(app.clone());
     Ok(())
 }

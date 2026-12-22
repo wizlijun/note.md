@@ -7,6 +7,7 @@ For the full commit history, see the git log.
 
 ## Unreleased
 
+- Refined the default theme and public share typography on desktop: body text is now 16px with a 1.7 line-height (replacing the previous 18px PC share clamp), headings tighten to a 1.3 line-height, and tables scale to 14px for clearer hierarchy and readability. Existing unmodified `default.css` copies upgrade automatically while custom user edits are preserved.
 - Updated the Markdown reading-view renderers: Pele 1.13.0 (diagrams), marked 18.4.1, highlight.js 11.12.0 and marked-katex-extension 5.1.13. Diagram nodes given a custom fill with `style` or `classDef` now switch their label text to light or dark automatically so it stays readable on that fill. KaTeX stays on 0.16.x for now.
 
 ## v6.1207.1 — 2026-12-07

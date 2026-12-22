@@ -645,6 +645,26 @@ fn launch_tauri_headless(
             crate::sotvault::sotvault_sync_to_vault,
         ])
         .setup(move |app| {
+            // Keep unmodified built-in themes in sync even when `notemd share`
+            // runs right after an app upgrade before the GUI has launched.
+            {
+                use tauri::Manager as _;
+                if let Ok(res_dir) = app.path().resource_dir().map(|d| d.join("resources").join("themes")) {
+                    if crate::themes::paths::ensure_dirs(&app.handle()).is_ok() {
+                        if let Ok(themes) = crate::themes::paths::themes_dir(&app.handle()) {
+                            if let Ok(updated) = crate::themes::migration::sync_built_ins(
+                                &res_dir,
+                                &themes,
+                                crate::themes::commands::BUILT_IN_THEME_IDS,
+                            ) {
+                                for id in updated {
+                                    let _ = crate::themes::commands::theme_recompile(app.handle().clone(), id);
+                                }
+                            }
+                        }
+                    }
+                }
+            }
             // Populate plugin_runtime::STATE so get_plugin_manifests /
             // plugin_v2_execute see the plugins the Rust-side scan
             // (append_v2_manifests) routed here.

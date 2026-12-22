@@ -1,12 +1,24 @@
 /*
  * Theme Name: Default
- * Author: M↓
- * Version: 1.0.0
+ * Author: note.md
+ * Version: 1.1.0
  * Appearance: light
  * Description: GitHub-style sans-serif. Neutral and minimal. Auto-flips to dark via system colors.
  */
 
-#write { line-height: 1.6; }
+#write {
+  font-size: 16px;
+  line-height: 1.7;
+}
+
+#write h1,
+#write h2,
+#write h3,
+#write h4,
+#write h5,
+#write h6 {
+  line-height: 1.3;
+}
 
 #write h1 { font-size: 2em;    font-weight: 700; margin: 1.2em 0 0.4em; }
 #write h2 { font-size: 1.5em;  font-weight: 600; margin: 1.1em 0 0.4em; }
@@ -31,7 +43,12 @@
 
 #write img { max-width: 100%; }
 
-#write table { border-collapse: collapse; margin: 0.8em 0; }
+#write table {
+  border-collapse: collapse;
+  margin: 0.8em 0;
+  font-size: 14px;
+  line-height: 1.55;
+}
 #write th,
 #write td {
   border: 1px solid color-mix(in srgb, CanvasText 20%, transparent);
@@ -45,7 +62,7 @@
 
 /* Inline code (not inside a pre). */
 #write :not(pre) > code {
-  font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, 'JetBrains Mono', 'CaskaydiaMono Nerd Font', 'DejaVu Sans Mono', monospace;
   font-size: 0.92em;
   padding: 1px 4px;
   background: color-mix(in srgb, CanvasText 8%, transparent);

@@ -48,17 +48,19 @@ export function themeCssBlock(): string {
 body {
   margin: 0; padding: 24px;
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
-  font-size: clamp(15px, 2.4vw, 18px); line-height: 1.6;
+  font-size: 16px; line-height: 1.7;
   background: #ffffff; color: #1a1a1a;
 }
 .share-shell { max-width: 720px; margin: 0 auto; }
 .share-header { font-size: 0.85em; opacity: 0.6; margin-bottom: 32px; padding-bottom: 12px; border-bottom: 1px solid rgba(0,0,0,0.1); }
 .share-footer { font-size: 0.8em; opacity: 0.5; margin-top: 64px; padding-top: 12px; border-top: 1px solid rgba(0,0,0,0.1); text-align: center; }
+:where([data-theme="default"]) :is(h1, h2, h3, h4, h5, h6) { line-height: 1.3; }
 img { max-width: 100%; height: auto; }
 pre { overflow-x: auto; padding: 12px; background: rgba(0,0,0,0.04); border-radius: 6px; }
 code { word-wrap: break-word; font-family: ui-monospace, SFMono-Regular, monospace; }
 .katex-display { overflow-x: auto; overflow-y: hidden; }
 table { border-collapse: collapse; max-width: 100%; }
+:where([data-theme="default"]) table { font-size: 14px; line-height: 1.55; }
 th, td { padding: 6px 10px; border: 1px solid rgba(0,0,0,0.1); }
 @media (prefers-color-scheme: dark) {
   body { background: #1a1a1a; color: #e0e0e0; }

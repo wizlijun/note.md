@@ -49,6 +49,9 @@ describe('themeCssBlock', () => {
   it('contains light defaults and a prefers-color-scheme dark override', () => {
     const css = themeCssBlock()
     expect(css).toContain('color-scheme:')
+    expect(css).toContain('font-size: 16px; line-height: 1.7;')
+    expect(css).toContain(':where([data-theme="default"]) :is(h1, h2, h3, h4, h5, h6) { line-height: 1.3; }')
+    expect(css).toContain(':where([data-theme="default"]) table { font-size: 14px; line-height: 1.55; }')
     expect(css).toContain('@media (prefers-color-scheme: dark)')
     expect(css).toContain('img { max-width: 100%')
     expect(css).toContain('pre { overflow-x: auto')
