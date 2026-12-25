@@ -6,6 +6,8 @@
 
 ## 未发布
 
+- 新增独立 Chromium Manifest V3 浏览器渲染扩展（`browser-extension/`），支持在 Chrome / Edge / Arc / Brave 中直接按 note.md 的主题与个人排版偏好渲染远程原始 `.md` 页面、本地 `file:///*.md` 文件（可选变动自动刷新）以及任意网页选中的 Markdown 右键预览，内置 `Default` / `Effie` / 暖纸主题、KaTeX 公式、Pele 离线 Mermaid 图表、Frontmatter 折叠、CriticMarkup 批注、TOC 目录大纲与兼容 Typora `#write` 的自定义 CSS。
+
 ## v6.1222.1 — 2026-12-22
 
 - 调整产品默认主题与对外分享页面的桌面端默认排版：正文统一为 16px、行距 1.7（替代此前 PC 分享页顶到 18px 的字号），各级标题行距收紧至 1.3，表格字号降为 14px 以提升信息层级与可读性；老用户未改动过的内置 `default.css` 会自动无损升级，自定义修改保持不变。

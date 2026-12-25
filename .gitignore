@@ -74,3 +74,7 @@ location-helper/target/
 
 /scripts/sumi/native/target/
 /tauri-plugin-native-editor/target/
+
+# Browser extension build output
+browser-extension/dist/
+browser-extension/*.zip

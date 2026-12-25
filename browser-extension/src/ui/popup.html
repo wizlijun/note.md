@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>note.md Markdown Reader</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: #ffffff;
+    --fg: #1d2939;
+    --muted: #667085;
+    --surface: #f4f5f7;
+    --border: rgba(0, 0, 0, 0.12);
+    --accent: #0969da;
+    --warn-bg: #fff8e6;
+    --warn-border: #f5c969;
+    --warn-fg: #7a4f01;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1e2026;
+      --fg: #e5e7eb;
+      --muted: #9ca3af;
+      --surface: #282b33;
+      --border: rgba(255, 255, 255, 0.14);
+      --accent: #79c0ff;
+      --warn-bg: rgba(245, 180, 50, 0.14);
+      --warn-border: rgba(245, 180, 50, 0.4);
+      --warn-fg: #f8d47c;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    width: 312px;
+    padding: 14px;
+    background: var(--bg);
+    color: var(--fg);
+    font: 13px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, "PingFang SC", sans-serif;
+  }
+  .head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 12px;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-weight: 600;
+    font-size: 14px;
+  }
+  .brand img { width: 20px; height: 20px; border-radius: 5px; }
+  .switch {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    color: var(--muted);
+    cursor: pointer;
+  }
+  .banner {
+    padding: 9px 10px;
+    border-radius: 8px;
+    background: var(--warn-bg);
+    border: 1px solid var(--warn-border);
+    color: var(--warn-fg);
+    font-size: 12px;
+    line-height: 1.45;
+    margin-bottom: 12px;
+  }
+  .banner button {
+    margin-top: 6px;
+    padding: 4px 8px;
+    border-radius: 6px;
+    border: 1px solid var(--warn-border);
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+  }
+  .status-card {
+    padding: 9px 10px;
+    border-radius: 8px;
+    background: var(--surface);
+    margin-bottom: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 12px;
+  }
+  .status-card button {
+    padding: 4px 9px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: var(--bg);
+    color: var(--fg);
+    font: inherit;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .group { margin-bottom: 11px; }
+  .label {
+    display: flex;
+    justify-content: space-between;
+    font-size: 12px;
+    color: var(--muted);
+    margin-bottom: 5px;
+  }
+  .seg {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 4px;
+    padding: 3px;
+    border-radius: 8px;
+    background: var(--surface);
+  }
+  .seg button {
+    border: 0;
+    border-radius: 6px;
+    padding: 5px 4px;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    font-size: 12px;
+    cursor: pointer;
+  }
+  .seg button.active {
+    background: var(--bg);
+    color: var(--accent);
+    font-weight: 600;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
+  }
+  input[type="range"] { width: 100%; accent-color: var(--accent); }
+  .footer {
+    display: flex;
+    gap: 8px;
+    margin-top: 12px;
+    padding-top: 10px;
+    border-top: 1px solid var(--border);
+  }
+  .footer button {
+    flex: 1;
+    padding: 7px 10px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    font-size: 12.5px;
+    cursor: pointer;
+  }
+  .footer button:hover { background: var(--surface); }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+  <div class="head">
+    <div class="brand">
+      <img src="../icons/icon32.png" alt="">
+      <span>note.md Reader</span>
+    </div>
+    <label class="switch">
+      <input id="global-enabled" type="checkbox">
+      <span>启用</span>
+    </label>
+  </div>
+
+  <div id="file-banner" class="banner" hidden>
+    <div><strong>本地 .md 渲染尚未授权</strong>：请在扩展管理页勾选「允许访问文件网址」，即可直接渲染本地 <code>file://</code> Markdown 文件。</div>
+    <button id="open-ext-settings" type="button">前往开启文件权限</button>
+  </div>
+
+  <div id="tab-card" class="status-card" hidden>
+    <span id="tab-status-text">当前页</span>
+    <button id="tab-action-btn" type="button"></button>
+  </div>
+
+  <div class="group">
+    <div class="label"><span>主题</span></div>
+    <div id="theme-seg" class="seg"></div>
+  </div>
+
+  <div class="group">
+    <div class="label"><span>外观</span></div>
+    <div id="appearance-seg" class="seg"></div>
+  </div>
+
+  <div class="group">
+    <div class="label"><span>正文字号</span><strong id="font-size-val">16px</strong></div>
+    <input id="font-size" type="range" min="13" max="22" step="1">
+  </div>
+
+  <div class="group">
+    <div class="label"><span>正文行距</span><strong id="line-height-val">1.70</strong></div>
+    <input id="line-height" type="range" min="1.4" max="2.0" step="0.05">
+  </div>
+
+  <div class="footer">
+    <button id="site-toggle-btn" type="button" hidden>在此站点暂停</button>
+    <button id="open-options-btn" type="button">完整设置与自定义 CSS</button>
+  </div>
+
+  <script src="popup.js"></script>
+</body>
+</html>
