@@ -6,6 +6,8 @@
 
 ## 未发布
 
+## v6.1227.2 — 2026-12-27
+
 - 恢复 macOS 双架构（Intel `x86_64` 与 Apple Silicon `aarch64`）同步发布并完成宿主全功能严格对齐，Intel Mac 现已同步获得全部桌面核心功能、三端系统快捷键与原生菜单、新版排版样式、HTML 项目直出分享以及自动更新支持（Apple Silicon 设备若经 Rosetta 2 运行 Intel 版本仍会在更新时自动迁移至原生 Apple Silicon 版本）。说明：配套输入法 `Fcitx5 for Sumi` 与插件市场中的 `notemd.sumi` 插件在 macOS 端目前仍仅支持 Apple Silicon。
 
 ## v6.1227.1 — 2026-12-27

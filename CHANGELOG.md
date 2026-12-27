@@ -7,6 +7,8 @@ For the full commit history, see the git log.
 
 ## Unreleased
 
+## v6.1227.2 — 2026-12-27
+
 - Restored dual-architecture macOS releases with strict feature parity between Intel (`x86_64`) and Apple Silicon (`aarch64`), bringing Intel Macs up to date with all desktop features, OS-native shortcuts/menus, typography updates, HTML project sharing, and auto-updates (including automatic Rosetta 2 self-healing migration to Apple Silicon when running the Intel build on Apple Silicon). Note: the companion `Fcitx5 for Sumi` input method installer and the `notemd.sumi` plugin market package remain Apple Silicon-only on macOS for now.
 
 ## v6.1227.1 — 2026-12-27
