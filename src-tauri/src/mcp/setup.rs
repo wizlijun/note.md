@@ -211,14 +211,14 @@ pub fn run_cli(lang: Lang) -> ExitCode {
 }
 
 /// 设置页「复制给 Claude 的设置说明」。`Err` 为给用户看的拒绝原因。
-#[tauri::command]
+#[tauri::command(async)]
 pub fn mcp_setup_text(app: tauri::AppHandle, locale: String) -> Result<String, String> {
     let lang = Lang::from_ui_locale(&locale);
     prepare(super::gate::enabled_from_settings(&app), lang).map_err(|r| r.message(lang))
 }
 
 /// 非 macOS 设置页那一行注册配置(当前可执行文件绝对路径 + `--cli`)。
-#[tauri::command]
+#[tauri::command(async)]
 pub fn mcp_register_line() -> Result<String, String> {
     current_binary().map(|b| register_line(&b)).map_err(|r| r.message(Lang::En))
 }

@@ -191,19 +191,19 @@ pub fn status(installed_path: Option<&Path>) -> InstallStatus {
     InstallStatus { installed: false, path: None, target_valid: false }
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn cli_install_status() -> InstallStatus {
     status(None)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn cli_install(dir: String) -> Result<(), String> {
     #[cfg(target_os = "macos")]
     assert_candidate(&dir)?;
     install(Path::new(&dir)).map(|_| ())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn cli_uninstall(dir: String) -> Result<(), String> {
     #[cfg(target_os = "macos")]
     assert_candidate(&dir)?;

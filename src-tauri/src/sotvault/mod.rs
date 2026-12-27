@@ -173,7 +173,7 @@ pub(crate) fn resolve_vault_root<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -
     None
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn sotvault_vault_root(app: AppHandle) -> Result<Option<String>, String> {
     Ok(resolve_vault_root(&app).map(|p| p.to_string_lossy().to_string()))
 }
@@ -182,7 +182,7 @@ pub fn sotvault_vault_root(app: AppHandle) -> Result<Option<String>, String> {
 /// manager path, both candidate config paths (Tauri home vs dirs), and for each
 /// whether it exists / reads / parses. Surfaced by `notemd share` on failure so
 /// a mismatch (home dir, permissions, parse) is visible without guessing.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn sotvault_vault_debug(app: AppHandle) -> Result<serde_json::Value, String> {
     use serde_json::json;
 
@@ -227,7 +227,7 @@ pub fn sotvault_vault_debug(app: AppHandle) -> Result<serde_json::Value, String>
 
 /// Read the vault-scoped settings (`{vault}/.notemd/settings.json`). Absent
 /// fields come back as `null` so the frontend applies its own defaults.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn notemd_vault_settings_get(app: AppHandle) -> Result<vault_settings::VaultSettings, String> {
     let vault_root = resolve_vault_root(&app).ok_or("Vault not configured")?;
     Ok(vault_settings::read(&vault_root))
@@ -279,7 +279,7 @@ fn persist_vault_settings(
 /// written; the rest keep their current on-disk value. Returns the merged
 /// settings actually persisted.
 #[allow(clippy::too_many_arguments)]
-#[tauri::command]
+#[tauri::command(async)]
 pub fn notemd_vault_settings_set(
     app: AppHandle,
     sync_dir: Option<String>,
@@ -352,7 +352,7 @@ pub fn notemd_vault_settings_set(
 /// Absolute path to the quick-note inbox directory for the current vault
 /// (`{vault}/{inboxDir}`, inboxDir defaulting to `inbox`). Errors when no vault
 /// is configured so the frontend can prompt the user to set one up first.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn notemd_quick_note_dir(app: AppHandle) -> Result<String, String> {
     let vault_root = resolve_vault_root(&app).ok_or("Vault not configured")?;
     let sub = vault_settings::resolve_inbox_dir(&vault_root);
@@ -360,7 +360,7 @@ pub fn notemd_quick_note_dir(app: AppHandle) -> Result<String, String> {
 }
 
 /// All git-synced mirror metas in the current vault (across every device).
-#[tauri::command]
+#[tauri::command(async)]
 pub fn notemd_mirror_metas(app: AppHandle) -> Result<Vec<mirror_meta::MirrorMeta>, String> {
     let vault_root = resolve_vault_root(&app).ok_or("Vault not configured")?;
     Ok(mirror_meta::read_all(&vault_root))
@@ -369,7 +369,7 @@ pub fn notemd_mirror_metas(app: AppHandle) -> Result<Vec<mirror_meta::MirrorMeta
 /// One-time backfill: mirror the app-support `Record`s of THIS device into the
 /// git-synced `.notemd/mirrors/` store, stamping the caller's device id/name.
 /// Idempotent: skips a record whose per-device meta file already exists.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn notemd_migrate_mirror_meta(
     app: AppHandle,
     device_id: String,
@@ -407,7 +407,7 @@ pub fn notemd_migrate_mirror_meta(
 /// (or create) this device's app-support Record so `openFile` redirects to the
 /// new source, and write this device's git-synced mirror meta. Hashes are
 /// recomputed from disk so the open-time update check has a fresh baseline.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn notemd_relink_mirror_source(
     app: AppHandle,
     vault_path: String,
@@ -465,7 +465,7 @@ pub struct NoteSibling {
 /// For the given open document (a mirror OR its source), find sibling mirrors on
 /// other devices (same content = same checksum, different mirror file) and return
 /// those that actually have a companion note, so the UI can offer to open them.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn notemd_mirror_note_siblings(app: AppHandle, doc_path: String) -> Result<Vec<NoteSibling>, String> {
     let vault_root = resolve_vault_root(&app).ok_or("Vault not configured")?;
     let metas = mirror_meta::read_all(&vault_root);
@@ -502,12 +502,12 @@ pub fn notemd_mirror_note_siblings(app: AppHandle, doc_path: String) -> Result<V
     Ok(out)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn sotvault_records(app: AppHandle) -> Result<Vec<Record>, String> {
     Ok(load_store(&app)?.records)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn sotvault_forget(app: AppHandle, vault_path: String) -> Result<(), String> {
     forget_from_store(&store_path(&app)?, &vault_path)
 }
@@ -522,7 +522,7 @@ pub(crate) fn forget_from_store(records_path: &Path, vault_path: &str) -> Result
     store::save_records(records_path, &records).map_err(|e| e.to_string())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn sotvault_sync_to_vault(
     app: AppHandle,
     src_path: String,
@@ -634,7 +634,7 @@ pub struct UpdateCheck {
 /// Check whether an opened file (either the vault copy OR its source) is out of
 /// sync. Keyed by vault_path first, then source_path, so opening either side of
 /// a synced pair surfaces a pending change.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn sotvault_check_update(app: AppHandle, opened_path: String) -> Result<UpdateCheck, String> {
     let s = load_store(&app)?;
     let (record, opened_is_source) = match s.find_by_vault(&opened_path) {
@@ -670,7 +670,7 @@ pub fn sotvault_check_update(app: AppHandle, opened_path: String) -> Result<Upda
 
 /// Overwrite the vault copy from its source, refresh fingerprints, and return
 /// the new content so the open tab can be reloaded.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn sotvault_apply_update(app: AppHandle, vault_path: String) -> Result<String, String> {
     let vault = resolve_vault_root(&app).ok_or("Vault not configured")?;
     apply_update_from_store(&store_path(&app)?, &vault, &vault_path)
@@ -728,7 +728,7 @@ pub(crate) fn apply_update_from_store(records_path: &Path, vault: &Path, vault_p
 
 /// Acknowledge a conflict by keeping the vault copy as-is and re-baselining the
 /// record to the current source + vault fingerprints (stops further prompts).
-#[tauri::command]
+#[tauri::command(async)]
 pub fn sotvault_accept_current(app: AppHandle, vault_path: String) -> Result<(), String> {
     let _records_lock = store::lock_records(&store_path(&app)?).map_err(|e| e.to_string())?;
     let mut s = load_store(&app)?;

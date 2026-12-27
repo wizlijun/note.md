@@ -354,7 +354,7 @@ fn base64_decode(input: &str) -> Result<Vec<u8>, String> {
 
 /// Write base64-encoded binary data to a file. Creates parent directories.
 /// Strips optional `data:...;base64,` prefix automatically.
-#[tauri::command]
+#[tauri::command(async)]
 fn write_file_binary(path: String, base64_data: String) -> Result<(), String> {
     use std::io::Write;
     let dest = safe_path(&path)?;
@@ -373,7 +373,7 @@ fn write_file_binary(path: String, base64_data: String) -> Result<(), String> {
 
 /// Move a file from old_path to new_path. Creates parent directories of new_path.
 /// Silently succeeds if old_path does not exist (already migrated).
-#[tauri::command]
+#[tauri::command(async)]
 fn rename_file(old_path: String, new_path: String) -> Result<(), String> {
     let src = safe_path(&old_path)?;
     if !src.exists() { return Ok(()); }
@@ -539,7 +539,7 @@ mod macos_defaults {
 /// the bundle as the default handler across all roles. Returns a per-extension
 /// result so the frontend can report partial success.
 #[cfg(not(target_os = "ios"))]
-#[tauri::command]
+#[tauri::command(async)]
 fn set_default_app_for_extensions(app: tauri::AppHandle, exts: Vec<String>) -> Vec<ExtResult> {
     #[cfg(target_os = "macos")]
     {
@@ -943,18 +943,18 @@ fn dbg_log(msg: String) {
     dlog(&format!("[js] {}", msg));
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn file_exists(path: String) -> bool {
     std::path::Path::new(&path).exists()
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn shared_config_read() -> Result<crate::shared_config::SharedConfig, String> {
     let path = crate::shared_config::config_path().map_err(|e| e.to_string())?;
     crate::shared_config::read(&path).map_err(|e| e.to_string())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn shared_config_write(cfg: crate::shared_config::SharedConfig) -> Result<(), String> {
     let path = crate::shared_config::config_path().map_err(|e| e.to_string())?;
     crate::shared_config::write(&path, &cfg).map_err(|e| e.to_string())
@@ -1001,7 +1001,7 @@ fn linux_window_decorations_set(app: tauri::AppHandle, value: Option<bool>) -> R
 
 /// Read the proxy that vault sync's `git` runs through (`""` when unset).
 #[cfg(not(target_os = "ios"))]
-#[tauri::command]
+#[tauri::command(async)]
 fn git_proxy_get() -> Result<String, String> {
     Ok(shared_config_read()?.git_proxy.unwrap_or_default())
 }
@@ -1014,7 +1014,7 @@ fn git_proxy_get() -> Result<String, String> {
 /// because it also carries the vault path and other processes may have written
 /// it since this window loaded.
 #[cfg(not(target_os = "ios"))]
-#[tauri::command]
+#[tauri::command(async)]
 fn git_proxy_set(value: String) -> Result<String, String> {
     let normalized = vault_sync::git_ops::validate_proxy_url(&value)?;
     let path = crate::shared_config::config_path().map_err(|e| e.to_string())?;

@@ -7,7 +7,7 @@ pub struct ThemeFontStatus {
     total: usize,
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn theme_font_status() -> Result<ThemeFontStatus, String> {
     #[cfg(target_os = "macos")]
     {

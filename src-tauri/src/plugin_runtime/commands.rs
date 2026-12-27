@@ -105,7 +105,7 @@ fn theme_push_targets(
 /// main window's <style> slots nor its Tauri events. `push_to_window` is a
 /// no-op for a window that isn't open, so iterating the manifest's contributed
 /// windows is safe — the "already open" filter is implicit.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn plugin_v2_theme_changed(
     app: tauri::AppHandle,
     light_id: String,
@@ -484,7 +484,7 @@ async fn prepare_plugin_window_replacement(
 /// description, i18n, capabilities}`. A plugin whose manifest is unreadable is
 /// still listed (with null metadata/empty capabilities) so the UI can offer to
 /// uninstall it.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn plugin_market_installed(app: tauri::AppHandle) -> Result<Vec<serde_json::Value>, String> {
     let root = state::plugins_root(&app).ok_or("cannot resolve app data dir")?;
     installed_from_root(&root)

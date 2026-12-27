@@ -101,7 +101,7 @@ pub fn installed_assets(base: &str) -> Value {
 
 /// The main WebView can load these inert images through the existing plugin
 /// protocol; no file-system scopes or cross-plugin script origins are opened.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn plugin_v2_power_mode_assets(window: tauri::WebviewWindow) -> Result<Value, String> {
     if window.label() != "main" { return Err("main window required".into()); }
     Ok(installed_assets("plugin://notemd.power-mode/__power_mode__/"))

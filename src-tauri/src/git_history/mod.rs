@@ -56,7 +56,7 @@ pub fn rel_path(repo: &Path, abs: &Path) -> Result<String, String> {
 /// Commit history for a single file. Returns an empty list when the file has no
 /// history; returns `Err("git-unavailable")` when git isn't runnable so the UI
 /// can show a distinct empty state.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn git_file_log(repo: String, abs_path: String) -> Result<Vec<GitCommit>, String> {
     if git_ops::version().is_none() {
         return Err("git-unavailable".to_string());
@@ -71,7 +71,7 @@ pub fn git_file_log(repo: String, abs_path: String) -> Result<Vec<GitCommit>, St
 }
 
 /// Full `git show <rev>` diff limited to the file (includes the commit header).
-#[tauri::command]
+#[tauri::command(async)]
 pub fn git_file_show(repo: String, rev: String, abs_path: String) -> Result<String, String> {
     let repo_path = Path::new(&repo);
     let rel = rel_path(repo_path, Path::new(&abs_path))?;
@@ -79,7 +79,7 @@ pub fn git_file_show(repo: String, rev: String, abs_path: String) -> Result<Stri
 }
 
 /// File contents as of `<rev>` (`git show <rev>:<rel>`), for buffer restore.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn git_file_at(repo: String, rev: String, abs_path: String) -> Result<String, String> {
     let repo_path = Path::new(&repo);
     let rel = rel_path(repo_path, Path::new(&abs_path))?;
@@ -91,7 +91,7 @@ pub fn git_file_at(repo: String, rev: String, abs_path: String) -> Result<String
 /// buffer (the live editor content, possibly unsaved). Runs `git diff
 /// --no-index` on two temp files so it compares against the buffer regardless of
 /// the file's on-disk/staged state. Returns an empty string when identical.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn git_diff_current(
     repo: String,
     rev: String,

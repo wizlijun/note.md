@@ -132,14 +132,14 @@ pub fn bootstrap_themes_in_dir(
     Ok((compiled_active, inactive))
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn theme_list(app: tauri::AppHandle) -> Result<Vec<ThemeMeta>, String> {
     ensure_dirs(&app)?;
     let dir = themes_dir(&app)?;
     scan_themes_dir(&dir, BUILT_IN_THEME_IDS)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn theme_reveal(app: tauri::AppHandle) -> Result<(), String> {
     ensure_dirs(&app)?;
     let dir = themes_dir(&app)?;
@@ -155,7 +155,7 @@ pub fn theme_reveal(app: tauri::AppHandle) -> Result<(), String> {
 /// Read the compiled CSS for theme `id` from disk and return it. Used by the
 /// frontend theme-loader to populate <style> slots without needing
 /// tauri-plugin-fs scope permission for the app-data directory.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn theme_load_compiled(app: tauri::AppHandle, id: String) -> Result<String, String> {
     let dir = themes_dir(&app)?;
     let _ = ensure_theme_compiled_in_dir(&dir, &id);
@@ -201,7 +201,7 @@ fn theme_css_with_local_fonts(id: &str, css: String) -> String {
     effie_css_for_font_state(id, css, installed)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn theme_recompile(app: tauri::AppHandle, id: String) -> Result<(), String> {
     ensure_dirs(&app)?;
     let _ = source_path(&app, &id)?;
@@ -209,7 +209,7 @@ pub fn theme_recompile(app: tauri::AppHandle, id: String) -> Result<(), String> 
     compile_theme_in_dir(&dir, &id)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn theme_recompile_all(app: tauri::AppHandle) -> Result<Vec<String>, String> {
     ensure_dirs(&app)?;
     let list = theme_list(app.clone())?;
@@ -222,7 +222,7 @@ pub fn theme_recompile_all(app: tauri::AppHandle) -> Result<Vec<String>, String>
     Ok(errs)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn theme_restore_builtins(app: tauri::AppHandle) -> Result<usize, String> {
     use crate::themes::migration::force_copy_built_ins;
     ensure_dirs(&app)?;
@@ -234,13 +234,13 @@ pub fn theme_restore_builtins(app: tauri::AppHandle) -> Result<usize, String> {
     Ok(n)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn theme_import(app: tauri::AppHandle, zip_path: String) -> Result<ImportReport, String> {
     let existing: Vec<String> = theme_list(app)?.into_iter().map(|m| m.id).collect();
     prepare_import(std::path::Path::new(&zip_path), &existing)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn theme_install(app: tauri::AppHandle, report: ImportReport, overwrite: bool) -> Result<usize, String> {
     let dir = themes_dir(&app)?;
     let n = install_prepared(&report, &dir, overwrite)?;
@@ -248,7 +248,7 @@ pub fn theme_install(app: tauri::AppHandle, report: ImportReport, overwrite: boo
     Ok(n)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn theme_cancel_import(_app: tauri::AppHandle, staging_dir: String) {
     cleanup_staging(std::path::Path::new(&staging_dir));
 }

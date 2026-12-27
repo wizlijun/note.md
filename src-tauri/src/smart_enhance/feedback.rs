@@ -100,7 +100,7 @@ pub(crate) fn feedback_row(
     })
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn smart_lookup_feedback(
     app: tauri::AppHandle,
     window: tauri::Window,

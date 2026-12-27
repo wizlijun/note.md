@@ -277,7 +277,7 @@ fn agents_append_search_section_at(root: &Path) -> Result<bool, String> {
 /// that's missing the search convention? Never writes anything — the
 /// write-capable command below is separate so a status poll can never
 /// accidentally trigger a file change.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn notemd_agents_search_section_missing(app: tauri::AppHandle) -> Result<bool, String> {
     let root = crate::sotvault::resolve_vault_root(&app).ok_or("Vault not configured")?;
     agents_search_section_missing_at(&root)
@@ -289,7 +289,7 @@ pub fn notemd_agents_search_section_missing(app: tauri::AppHandle) -> Result<boo
 /// this only after the user explicitly confirms — this function does not
 /// ask, and nothing else may call it: a silent rewrite of the user's own file
 /// is the one failure mode this feature exists to avoid.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn notemd_agents_append_search_section(app: tauri::AppHandle) -> Result<bool, String> {
     let root = crate::sotvault::resolve_vault_root(&app).ok_or("Vault not configured")?;
     agents_append_search_section_at(&root)

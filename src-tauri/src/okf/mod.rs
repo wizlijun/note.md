@@ -61,7 +61,7 @@ pub fn human_id_for_vault(vault: Option<&Path>) -> String {
     }
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn notemd_okf_human_id(vault_path: Option<String>) -> String {
     human_id_for_vault(vault_path.as_deref().map(Path::new))
 }

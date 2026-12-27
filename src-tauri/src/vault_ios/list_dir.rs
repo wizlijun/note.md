@@ -83,7 +83,7 @@ pub fn list(root: &Path, rel_path: &str) -> Result<Vec<ListEntry>, VaultError> {
     Ok(out)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn vault_list_dir(app: tauri::AppHandle, rel_path: String) -> Result<Vec<ListEntry>, String> {
     let root = vault_path(&app).map_err(|e| e.to_string())?;
     if !root.exists() {

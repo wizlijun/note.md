@@ -82,7 +82,7 @@ pub(crate) fn read_key(app: &tauri::AppHandle, kind: KeyKind) -> Option<String> 
 
 const UNAVAILABLE: &str = "key store unavailable";
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn smart_lookup_key_set(app: tauri::AppHandle, kind: KeyKind, key: String) -> Result<(), String> {
     let key = normalize_key(&key)?;
     let store = app.store(KEY_STORE).map_err(|_| UNAVAILABLE.to_string())?;
@@ -90,14 +90,14 @@ pub fn smart_lookup_key_set(app: tauri::AppHandle, kind: KeyKind, key: String) -
     store.save().map_err(|_| UNAVAILABLE.to_string())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn smart_lookup_key_clear(app: tauri::AppHandle, kind: KeyKind) -> Result<(), String> {
     let store = app.store(KEY_STORE).map_err(|_| UNAVAILABLE.to_string())?;
     store.delete(kind.slot());
     store.save().map_err(|_| UNAVAILABLE.to_string())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn smart_lookup_key_status(app: tauri::AppHandle) -> Result<KeyStatus, String> {
     Ok(KeyStatus {
         jev: read_key(&app, KeyKind::Jev).is_some(),
