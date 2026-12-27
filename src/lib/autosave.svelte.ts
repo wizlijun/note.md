@@ -1,4 +1,4 @@
-import { captureFileSave } from './file-editor-sessions'
+import { captureFileSave, fileEditorSession } from './file-editor-sessions'
 import {
   tabs, isDirty, isReadOnlyTab, shouldSkipEmptySave, markdownWriteEpoch, isGuestUpdateBusy,
   persistMarkdownSnapshot, persistCanvasSnapshot,
@@ -28,11 +28,11 @@ export function startAutoSaveWatcher(): () => void {
           if (t) { clearTimeout(t); timers.delete(tab.id) }
           continue
         }
+        void tab.dirtyTick
         const content = tab.currentContent
         const id = tab.id
         const path = tab.filePath
         const epoch = markdownWriteEpoch(path)
-        const fileSave = captureFileSave(id, content)
         const dirty = isDirty(id)
         const existing = timers.get(id)
         if (existing) clearTimeout(existing)
@@ -50,10 +50,16 @@ export function startAutoSaveWatcher(): () => void {
               await persistCanvasSnapshot(cur, content, false, path)
               return
             }
+            const session = fileEditorSession(id)
+            if (session && cur.dirtyHint) {
+              await session.owner.flush()
+            }
+            const saveContent = cur.currentContent
+            const fileSave = captureFileSave(id, saveContent)
             // Naming shares the save queue; obsolete temporary paths must not
             // be recreated by a debounce that was waiting behind the rename.
-            const savedPath = await persistMarkdownSnapshot(cur, content, true, path, fileSave, epoch)
-            if (savedPath && cur.currentContent === content) {
+            const savedPath = await persistMarkdownSnapshot(cur, saveContent, true, path, fileSave, epoch)
+            if (savedPath && cur.currentContent === saveContent) {
               // 自动保存也要同步到 vault 影子——否则 autosave 的静默写会绕过 save-push,
               // 且它让 tab 保持非脏,导致关闭/退出走 discard 而永不同步(见 tabs.saveActive)。
               if (savedPath.endsWith('.md')) {

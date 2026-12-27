@@ -54,6 +54,10 @@ export interface Tab {
   skipEmptySave?: boolean
   /** Exact disk identity used by the Canvas atomic compare-and-replace path. */
   canvasRevision?: CanvasDiskRevision
+  /** O(1) dirty signal bumped on Rich typing before debounced currentContent sync. */
+  dirtyTick?: number
+  /** Immediate dirty flag during the 200ms Rich debounce window. */
+  dirtyHint?: boolean
 }
 
 export const tabs = $state<Tab[]>([])
@@ -131,6 +135,7 @@ export async function acceptSumiSnapshot(tab: Tab, snapshot: SumiSnapshot): Prom
   if (!tabs.includes(tab)) return
   tab.currentContent = snapshot.raw
   tab.initialContent = snapshot.raw
+  tab.dirtyHint = false
   if (snapshot.projected !== false) acknowledgeSumiProjection(tab,snapshot.revision,snapshot.projection_identity)
   else if (tab.pendingExternal) { tab.externalState='changed'; tab.externalBannerDismissed=false }
 }
@@ -193,7 +198,10 @@ async function flushMountedDocument(tabId: string, leaving = false): Promise<voi
     }
     const tab = tabs.find(tab => tab.id === tabId)
     if (tab!==before || tab?.filePath!==path || fileEditorSession(tabId)!==session || session.baselineIdentity!==identity || markdownWriteEpoch(path??'')!==epoch) throw Error('GUEST_TAB_CHANGED')
-    if (tab) tab.currentContent = snapshot.raw
+    if (tab) {
+      tab.currentContent = snapshot.raw
+      tab.dirtyHint = false
+    }
     return
   }
   try { fileSourceGuard(tabId)?.check() } catch (error) {
@@ -204,9 +212,21 @@ async function flushMountedDocument(tabId: string, leaving = false): Promise<voi
   window.dispatchEvent(new CustomEvent('notemd:flush-doc', { detail: { tabId } }))
 }
 
+export function markTabDirtyTick(id: string, raw: string): void {
+  const t = tabs.find((x) => x.id === id)
+  if (!t || isReadOnlyTab(t)) return
+  t.dirtyHint = raw !== t.initialContent
+  t.dirtyTick = (t.dirtyTick ?? 0) + 1
+}
+
+function syncTabDirtyHint(tab: Tab): void {
+  const session = fileEditorSession(tab.id)
+  tab.dirtyHint = session ? session.owner.snapshot().raw !== tab.initialContent : false
+}
+
 export function isDirty(id: string): boolean {
   const t = tabs.find((x) => x.id === id)
-  return t ? t.currentContent !== t.initialContent : false
+  return t ? Boolean(t.dirtyHint) || t.currentContent !== t.initialContent : false
 }
 
 /** v2 USER/MEMORY projections are changed only by the Memory workflow. */
@@ -866,6 +886,7 @@ export async function reloadTabFromDisk(path: string, options?: { expectedConten
   }
   t.initialContent = content
   t.currentContent = content
+  t.dirtyHint = false
   t.lastKnownMtime = mtime
   t.lastKnownHash = hash
   t.externalState = 'fresh'
@@ -891,6 +912,7 @@ export function setContent(id: string, md: string, userEdit = false): void {
   }
   const changed = t.currentContent !== md
   t.currentContent = md
+  t.dirtyHint = false
   if (changed && userEdit && t.filePath) {
     const path = t.filePath, root = sotvaultStore.vaultRoot
     void import('./home-content/store.svelte').then(m => m.recordHomeEdit(path, root)).catch(() => {})
@@ -1160,6 +1182,7 @@ async function persistMarkdownSnapshotNow(
     } else if (!keepWebDraft || native) t.currentContent=snapshot.raw
     owner.sourceBaseRevision=undefined
     t.initialContent=snapshot.raw
+    syncTabDirtyHint(t)
     if(snapshot.raw===content)acknowledgeFileSave(t.id,content,fileSave)
     if(snapshot.projected!==false)acknowledgeSumiProjection(t,snapshot.revision,snapshot.projection_identity)
     await startWatchingTab(t)
@@ -1168,6 +1191,7 @@ async function persistMarkdownSnapshotNow(
   await writeMd(path, content)
   if (t.filePath !== path) return
   t.initialContent = content
+  syncTabDirtyHint(t)
   acknowledgeFileSave(t.id, content, fileSave)
   await recordOurWrite(t, content)
   await startWatchingTab(t)

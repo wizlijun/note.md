@@ -23,7 +23,7 @@ import { rendererRegistry } from './adapters/renderer-registry'
 import { spreadsheetFactory } from './adapters/spreadsheet-factory'
 import { desktopFrontmatterFactory, readonlyDesktopFrontmatterFactory, desktopFrontmatterSelectionPlugin } from './frontmatter-preference.svelte'
 import { focusRichBodyEnd } from './rich-editor-focus'
-import { activeTab } from './tabs.svelte'
+import { activeTab, markTabDirtyTick } from './tabs.svelte'
 import { analyticsPluginForEditor, recordEditorDelta } from './insights/tracker.svelte'
 import { recordHomeEdit } from './home-content/store.svelte'
 import { sotvaultStore } from './sotvault.svelte'
@@ -39,6 +39,8 @@ import { isApplePlatformSync } from './platform-sync'
 import { guardRichEditor, type ImeGuard } from './ime'
 import { ensureMermaidCssStyleSheetCompatibility } from './mermaid-cssom'
 import { desktopDiagramInteraction } from './diagram-interaction'
+
+const FILE_CHANGE_DEBOUNCE_MS = 200
 
 const platform = {
   getCurrentFilePath: () => activeTab()?.filePath ?? null,
@@ -136,12 +138,48 @@ export async function mountRichEditor(
       }
       session.owner.setReadOnly(readOnly)
       const mounted = session
-      const unsubscribe = mounted.owner.observe(() => onChange(mounted.owner.snapshot().raw))
+      let pendingTimer: ReturnType<typeof setTimeout> | null = null
+      let lastPublishedRaw = mounted.owner.snapshot().raw
+      let lastPublishedIdentity = mounted.baselineIdentity
+
+      const flushPendingChange = () => {
+        if (pendingTimer !== null) {
+          clearTimeout(pendingTimer)
+          pendingTimer = null
+        }
+        const raw = mounted.owner.snapshot().raw
+        const identity = mounted.baselineIdentity
+        if (raw !== lastPublishedRaw || identity !== lastPublishedIdentity) {
+          lastPublishedRaw = raw
+          lastPublishedIdentity = identity
+          onChange(raw)
+        } else {
+          markTabDirtyTick(file.tab.id, raw)
+        }
+      }
+
+      const unsubscribe = mounted.owner.observe((snap) => {
+        // Immediate O(1) dirty signal so TabBar dot & autosave timer react right away
+        // while deferring full-string Svelte $state + TOC updates by 200ms.
+        markTabDirtyTick(file.tab.id, snap.raw)
+        if (pendingTimer !== null) clearTimeout(pendingTimer)
+        if (snap.raw === lastPublishedRaw && mounted.baselineIdentity === lastPublishedIdentity) {
+          pendingTimer = null
+          return
+        }
+        pendingTimer = setTimeout(flushPendingChange, FILE_CHANGE_DEBOUNCE_MS)
+      })
+      const unregisterFlush = mounted.registerFlushHook(flushPendingChange)
       return {
         view: mounted.view,
         getMarkdown: () => mounted.owner.snapshot().raw,
         setContent() { throw new Error('File content replacement requires owner admission') },
-        destroy() { unsubscribe(); mounted.destroyView() },
+        destroy() {
+          flushPendingChange()
+          unregisterFlush()
+          unsubscribe()
+          mounted.destroyView()
+        },
       }
     }
     instance = await coreCreateEditor({
