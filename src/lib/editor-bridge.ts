@@ -2,11 +2,21 @@ import { reportFileInputBlocked } from './file-input-feedback'
 import { loadDesktopMermaid } from './adapters/mermaid-loader'
 import 'katex/dist/katex.min.css'
 import {
+  createDocCache,
   createEditor as coreCreateEditor,
   setDocumentBaseDir,
   type MediaResolver,
   type MorayaEditorInstance,
 } from '@moraya/core'
+
+// Shared LRU document parse cache across non-fileBacked mounts (code/MDX/memory/canvas).
+let sharedDocCache: ReturnType<typeof createDocCache> | undefined
+function getSharedDocCache() {
+  if (!sharedDocCache && typeof createDocCache === 'function') {
+    sharedDocCache = createDocCache(20)
+  }
+  return sharedDocCache
+}
 import { tauriMediaResolver } from './adapters/tauri-media-resolver'
 import { tauriLinkOpener } from './adapters/tauri-link-opener'
 import { rendererRegistry } from './adapters/renderer-registry'
@@ -138,6 +148,7 @@ export async function mountRichEditor(
       container: root,
       initialContent,
       mediaResolver,
+      docCache: getSharedDocCache(),
       rendererRegistry,
       linkOpener: tauriLinkOpener,
       platform,

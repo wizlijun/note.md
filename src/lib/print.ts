@@ -1,4 +1,5 @@
 import pdfCss from '../../plugins-src/md2pdf/assets/pdf.css?raw'
+import { flushAllPendingDiagrams } from '@moraya/core'
 import { activeTab } from './tabs.svelte'
 import { renderTabAsInlineBody, buildPdfTitle, htmlEscape, CRITIC_CSS } from './plugins/host-render-html'
 import { pushToast } from './toast.svelte'
@@ -42,6 +43,7 @@ export async function printActiveTab(): Promise<void> {
 
   let doc: string
   try {
+    await flushAllPendingDiagrams().catch(() => {})
     const body = await renderTabAsInlineBody(tab)
     doc = wrapPrintHtml(body, buildPdfTitle(tab))
   } catch (e) {

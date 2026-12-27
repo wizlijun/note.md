@@ -12,10 +12,11 @@ vi.mock('@moraya/core/plugins/mermaid-renderer', () => ({ renderMermaid: render,
 import { mountRichEditor } from '../editor-bridge'
 import { mountRich } from '../../editor-kit/rich'
 import { closeFileEditorSession } from '../file-editor-sessions'
+import { clearMermaidSvgCache } from '@moraya/core'
 import { BrowserMediaResolver } from '@moraya/core/adapters/browser-media-resolver'
 import { loadDesktopMermaid } from './mermaid-loader'
 const raw = '```mermaid\ngraph TD; A-->B\n```'
-afterEach(() => { document.body.replaceChildren(); vi.clearAllMocks() })
+afterEach(() => { document.body.replaceChildren(); clearMermaidSvgCache(); vi.clearAllMocks() })
 it.each([false, true])('desktop bridge explicitly injects the stable original capability (file=%s)', async file => {
   expect((await loadDesktopMermaid()).renderMermaid).toBe(render)
   const root = document.createElement('div'); document.body.append(root)

@@ -8,6 +8,7 @@ const h = vi.hoisted(() => ({
 }))
 
 vi.mock('@moraya/core', () => ({
+  createDocCache: vi.fn(() => ({ get: vi.fn(), set: vi.fn(), clear: vi.fn(), size: 0 })),
   createEditor: h.createEditor,
   setDocumentBaseDir: h.setBaseDir,
 }))

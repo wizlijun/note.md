@@ -21,8 +21,8 @@ import { join, relative, resolve } from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 
-/** moraya-core origin/main verified against the full host test suite. */
-export const REQUIRED_CORE_COMMIT = '1722a6dedec8ee79e7a6ff046e7eeafb7187102e'
+/** moraya-core perf/winc-p0 verified against the full host test suite. */
+export const REQUIRED_CORE_COMMIT = 'b7f42c07832191b89d7d03677480057a686f8f53'
 
 function git(dir, ...args) {
   return spawnSync('git', ['-C', dir, ...args], { encoding: 'utf8' })
