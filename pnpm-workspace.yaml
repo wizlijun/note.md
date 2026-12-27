@@ -21,6 +21,8 @@ overrides:
   prosemirror-view@<1.42.3: 1.42.3
   # Editor Node/Fragment identity must be shared with the patched view.
   prosemirror-model: 1.25.11
+  # GHSA-mc5p-3gj7-h877: es-toolkit compat template injection via mermaid.
+  es-toolkit@<1.53.1: '>=1.53.1'
 
 packages:
   - 'plugins-src/*'
