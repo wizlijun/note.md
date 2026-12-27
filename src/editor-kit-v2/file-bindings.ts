@@ -71,7 +71,15 @@ export function nextBindings(base:Pick<FileState,'session'|'bindings'>,next:Sour
   }
   if(!Array.isArray(correspondence))fail()
   for(const component of correspondence){
-   if(!component||Object.keys(component).length!==3||Object.keys(component).some(k=>!['kind','beforeRoots','afterRoots'].includes(k)))fail()
+   if(!component||typeof component!=='object')fail()
+   let keyCount=0
+   for(const k in component){
+    if(Object.hasOwn(component,k)){
+     if(k!=='kind'&&k!=='beforeRoots'&&k!=='afterRoots')fail()
+     keyCount++
+    }
+   }
+   if(keyCount!==3)fail()
    const {beforeRoots:b,afterRoots:a,kind}=component
    ordinals(b,base.session.roots.length,before);ordinals(a,next.roots.length,after)
    if(kind==='untouched'||kind==='retained'){if(b.length!==1||a.length!==1)fail()}
