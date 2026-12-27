@@ -24,6 +24,8 @@ pub mod linux_env;
 pub mod desktop_policy;
 mod menu_scope;
 #[cfg(not(target_os = "ios"))]
+mod menu_spec;
+#[cfg(not(target_os = "ios"))]
 pub mod launch_actions;
 
 #[cfg(not(target_os = "ios"))]
@@ -1852,9 +1854,19 @@ pub fn run() {
                         return;
                     }
                     if sumi::handle_menu_event(app, event.id().0.as_str()) { return; }
-                    if event.id().0.as_str() == "hide-app" {
-                        if let Some(w) = app.get_webview_window("main") {
-                            let _ = w.hide();
+                    if event.id().0.as_str() == "quit-app" {
+                        app.exit(0);
+                        return;
+                    }
+                    if event.id().0.as_str() == "toggle-fullscreen" {
+                        let target = app
+                            .webview_windows()
+                            .into_iter()
+                            .find_map(|(_, w)| w.is_focused().unwrap_or(false).then_some(w))
+                            .or_else(|| app.get_webview_window("main"));
+                        if let Some(w) = target {
+                            let is_fs = w.is_fullscreen().unwrap_or(false);
+                            let _ = w.set_fullscreen(!is_fs);
                         }
                         return;
                     }
@@ -2364,6 +2376,7 @@ fn menu_label(locale: &str, key: &str) -> String {
         "edit.find" => ("Find…", "查找…", "検索…", "Suchen…"),
         "edit.findReplace" => ("Find and Replace…", "查找和替换…", "検索と置換…", "Suchen und Ersetzen…"),
         "view.toggleMode" => ("Toggle Source / Rich", "切换源码 / 富文本", "ソース / リッチを切り替え", "Quelltext / Rich umschalten"),
+        "view.fullscreen" => ("Toggle Full Screen", "切换全屏", "フルスクリーン切替", "Vollbild umschalten"),
         "view.smartSearch" => (
             "Smart Lookup…",
             "智能查找…",
@@ -2412,6 +2425,7 @@ fn menu_label(locale: &str, key: &str) -> String {
         "sys.hideOthers" => ("Hide Others", "隐藏其他", "ほかを隠す", "Andere ausblenden"),
         "sys.showAll" => ("Show All", "全部显示", "すべてを表示", "Alle einblenden"),
         "sys.quit" => ("Quit note.md", "退出 note.md", "note.md を終了", "note.md beenden"),
+        "sys.exit" => ("Exit", "退出", "終了", "Beenden"),
         "sys.undo" => ("Undo", "撤销", "取り消す", "Widerrufen"),
         "sys.redo" => ("Redo", "重做", "やり直す", "Wiederholen"),
         "sys.cut" => ("Cut", "剪切", "カット", "Ausschneiden"),
@@ -2888,6 +2902,8 @@ fn build_menu<R: tauri::Runtime>(
     plugin_items: &[plugin_host::LocatedMenuItem],
     locale: &str,
 ) -> tauri::Result<(Menu<R>, Submenu<R>, Submenu<R>)> {
+    let platform = menu_spec::DesktopPlatform::current();
+
     let app_meta = AboutMetadata {
         name: Some("note.md".into()),
         version: Some(env!("CARGO_PKG_VERSION").into()),
@@ -2895,27 +2911,37 @@ fn build_menu<R: tauri::Runtime>(
         ..Default::default()
     };
 
-    let app_menu: Submenu<R> = SubmenuBuilder::new(app, "note.md")
-        .item(&PredefinedMenuItem::about(app, Some(&menu_label(locale, "app.about")), Some(app_meta))?)
-        .item(
-            &MenuItemBuilder::with_id("check-for-updates", menu_label(locale, "app.checkUpdates"))
-                .build(app)?,
+    let app_menu: Option<Submenu<R>> = if platform.has_app_menu() {
+        Some(
+            SubmenuBuilder::new(app, "note.md")
+                .item(&PredefinedMenuItem::about(
+                    app,
+                    Some(&menu_label(locale, "app.about")),
+                    Some(app_meta.clone()),
+                )?)
+                .item(
+                    &MenuItemBuilder::with_id("check-for-updates", menu_label(locale, "app.checkUpdates"))
+                        .build(app)?,
+                )
+                .separator()
+                .item(
+                    &MenuItemBuilder::with_id("preferences", menu_label(locale, "app.preferences"))
+                        .accelerator("CmdOrCtrl+,")
+                        .build(app)?,
+                )
+                .separator()
+                .item(&PredefinedMenuItem::services(app, Some(&menu_label(locale, "sys.services")))?)
+                .separator()
+                .item(&PredefinedMenuItem::hide(app, Some(&menu_label(locale, "app.hide")))?)
+                .item(&PredefinedMenuItem::hide_others(app, Some(&menu_label(locale, "sys.hideOthers")))?)
+                .item(&PredefinedMenuItem::show_all(app, Some(&menu_label(locale, "sys.showAll")))?)
+                .separator()
+                .item(&PredefinedMenuItem::quit(app, Some(&menu_label(locale, "sys.quit")))?)
+                .build()?,
         )
-        .separator()
-        .item(
-            &MenuItemBuilder::with_id("preferences", menu_label(locale, "app.preferences"))
-                .accelerator("CmdOrCtrl+,")
-                .build(app)?,
-        )
-        .separator()
-        .item(&PredefinedMenuItem::services(app, Some(&menu_label(locale, "sys.services")))?)
-        .separator()
-        .item(&MenuItemBuilder::with_id("hide-app", menu_label(locale, "app.hide")).accelerator("CmdOrCtrl+Shift+H").build(app)?)
-        .item(&PredefinedMenuItem::hide_others(app, Some(&menu_label(locale, "sys.hideOthers")))?)
-        .item(&PredefinedMenuItem::show_all(app, Some(&menu_label(locale, "sys.showAll")))?)
-        .separator()
-        .item(&PredefinedMenuItem::quit(app, Some(&menu_label(locale, "sys.quit")))?)
-        .build()?;
+    } else {
+        None
+    };
 
     let recent_menu: Submenu<R> = SubmenuBuilder::new(app, menu_label(locale, "file.openRecent"))
         .item(
@@ -2975,6 +3001,27 @@ fn build_menu<R: tauri::Runtime>(
         .item(&MenuItemBuilder::with_id("project-share", menu_label(locale, "file.projectShare")).build(app)?)
         .item(&MenuItemBuilder::with_id("unshare", menu_label(locale, "file.unshare")).build(app)?)
         .item(&MenuItemBuilder::with_id("copy-share-link", menu_label(locale, "file.copyShareLink")).build(app)?);
+    let file_b = if !platform.has_app_menu() {
+        let mut fb = file_b
+            .separator()
+            .item(
+                &MenuItemBuilder::with_id("preferences", menu_label(locale, "app.preferences"))
+                    .accelerator("CmdOrCtrl+,")
+                    .build(app)?,
+            );
+        if let (Some(quit_key), Some(quit_accel)) =
+            (platform.file_quit_label_key(), platform.file_quit_accelerator())
+        {
+            fb = fb.separator().item(
+                &MenuItemBuilder::with_id("quit-app", menu_label(locale, quit_key))
+                    .accelerator(quit_accel)
+                    .build(app)?,
+            );
+        }
+        fb
+    } else {
+        file_b
+    };
     // Plugin-contributed menu items no longer scatter into File/Edit/View/etc.
     // — they ALL live under the Plugins menu (built below), so there is one
     // predictable, discoverable home for every plugin command. Core features
@@ -3014,7 +3061,11 @@ fn build_menu<R: tauri::Runtime>(
         .item(&MenuItemBuilder::with_id("select-all", menu_label(locale, "sys.selectAll")).build(app)?)
         .separator()
         .item(&MenuItemBuilder::with_id("find", menu_label(locale, "edit.find")).accelerator("CmdOrCtrl+F").build(app)?)
-        .item(&MenuItemBuilder::with_id("find-replace", menu_label(locale, "edit.findReplace")).build(app)?);
+        .item(
+            &MenuItemBuilder::with_id("find-replace", menu_label(locale, "edit.findReplace"))
+                .accelerator(platform.find_replace_accelerator())
+                .build(app)?,
+        );
     let edit_menu: Submenu<R> = edit_b.build()?;
 
     let view_b = SubmenuBuilder::new(app, menu_label(locale, "menu.view"))
@@ -3031,8 +3082,17 @@ fn build_menu<R: tauri::Runtime>(
             &MenuItemBuilder::with_id("toggle-mode", menu_label(locale, "view.toggleMode"))
                 .accelerator("CmdOrCtrl+/")
                 .build(app)?,
+        );
+    let view_b = if let Some(fs_accel) = platform.custom_fullscreen_accelerator() {
+        view_b.item(
+            &MenuItemBuilder::with_id("toggle-fullscreen", menu_label(locale, "view.fullscreen"))
+                .accelerator(fs_accel)
+                .build(app)?,
         )
-        .item(&PredefinedMenuItem::fullscreen(app, None)?)
+    } else {
+        view_b.item(&PredefinedMenuItem::fullscreen(app, None)?)
+    };
+    let view_b = view_b
         .separator()
         .item(&MenuItemBuilder::with_id("open-insights", menu_label(locale, "view.insights")).build(app)?)
         .item(&MenuItemBuilder::with_id("open-logs", menu_label(locale, "view.logs")).build(app)?)
@@ -3044,10 +3104,16 @@ fn build_menu<R: tauri::Runtime>(
         .item(&MenuItemBuilder::with_id("toggle-git-history", menu_label(locale, "view.history")).accelerator("CmdOrCtrl+Shift+Y").build(app)?);
     let view_menu: Submenu<R> = view_b.build()?;
 
-    let window_b = SubmenuBuilder::new(app, menu_label(locale, "menu.window"))
-        .item(&PredefinedMenuItem::minimize(app, Some(&menu_label(locale, "sys.minimize")))?)
-        .item(&PredefinedMenuItem::maximize(app, Some(&menu_label(locale, "sys.maximize")))?)
-        .separator()
+    let window_b = SubmenuBuilder::new(app, menu_label(locale, "menu.window"));
+    let window_b = if platform.has_predefined_window_minmax() {
+        window_b
+            .item(&PredefinedMenuItem::minimize(app, Some(&menu_label(locale, "sys.minimize")))?)
+            .item(&PredefinedMenuItem::maximize(app, Some(&menu_label(locale, "sys.maximize")))?)
+            .separator()
+    } else {
+        window_b
+    };
+    let window_b = window_b
         .item(&MenuItemBuilder::with_id("zoom-in", menu_label(locale, "window.zoomIn")).accelerator("CmdOrCtrl+=").build(app)?)
         .item(&MenuItemBuilder::with_id("zoom-out", menu_label(locale, "window.zoomOut")).accelerator("CmdOrCtrl+-").build(app)?)
         .item(&MenuItemBuilder::with_id("zoom-reset", menu_label(locale, "window.actualSize")).accelerator("CmdOrCtrl+0").build(app)?);
@@ -3058,6 +3124,21 @@ fn build_menu<R: tauri::Runtime>(
         .separator()
         .item(&MenuItemBuilder::with_id("cli-install", menu_label(locale, "help.cliInstall")).build(app)?)
         .item(&MenuItemBuilder::with_id("cli-uninstall", menu_label(locale, "help.cliUninstall")).build(app)?);
+    let help_b = if !platform.has_app_menu() {
+        help_b
+            .separator()
+            .item(
+                &MenuItemBuilder::with_id("check-for-updates", menu_label(locale, "app.checkUpdates"))
+                    .build(app)?,
+            )
+            .item(&PredefinedMenuItem::about(
+                app,
+                Some(&menu_label(locale, "app.about")),
+                Some(app_meta),
+            )?)
+    } else {
+        help_b
+    };
     let help_menu: Submenu<R> = help_b.build()?;
 
     // The Plugins menu is always present: its first item, "Plugin Market…",
@@ -3101,8 +3182,12 @@ fn build_menu<R: tauri::Runtime>(
     // Suppress unused warning when WindowEvent isn't matched in run loop above
     let _ = std::any::type_name::<WindowEvent>();
 
-    let menu = MenuBuilder::new(app)
-        .items(&[&app_menu, &file_menu, &edit_menu, &view_menu, &plugins_menu, &window_menu, &help_menu])
+    let mut menu_builder = MenuBuilder::new(app);
+    if let Some(ref am) = app_menu {
+        menu_builder = menu_builder.item(am);
+    }
+    let menu = menu_builder
+        .items(&[&file_menu, &edit_menu, &view_menu, &plugins_menu, &window_menu, &help_menu])
         .build()?;
     Ok((menu, recent_menu, latest_menu))
 }
@@ -3191,6 +3276,18 @@ mod menu_label_tests {
     fn native_menu_literals_escape_ampersands_from_mnemonic_parsing() {
         assert_eq!(super::native_menu_literal("Import & Export"), "Import && Export");
         assert_eq!(super::native_menu_literal("Reading"), "Reading");
+    }
+
+    #[test]
+    fn platform_quit_and_fullscreen_labels_are_localized_in_every_locale() {
+        assert_eq!(menu_label("en", "sys.exit"), "Exit");
+        assert_eq!(menu_label("zh", "sys.exit"), "退出");
+        assert_eq!(menu_label("ja", "sys.exit"), "終了");
+        assert_eq!(menu_label("de", "sys.exit"), "Beenden");
+        assert_eq!(menu_label("en", "view.fullscreen"), "Toggle Full Screen");
+        assert_eq!(menu_label("zh", "view.fullscreen"), "切换全屏");
+        assert_eq!(menu_label("ja", "view.fullscreen"), "フルスクリーン切替");
+        assert_eq!(menu_label("de", "view.fullscreen"), "Vollbild umschalten");
     }
 
     /// An unknown key falls back to the key itself, so a missing catalog entry

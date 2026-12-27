@@ -7,6 +7,7 @@ For the full commit history, see the git log.
 
 ## Unreleased
 
+- Aligned desktop system shortcuts and native menus with each OS's conventions: on macOS, `Cmd+H` now uses the native Hide note.md system action (alongside `Cmd+Option+H` Hide Others, `Cmd+M` Minimize, `Cmd+Q` Quit, and `Cmd+Option+F` Find and Replace); on Windows and Linux, the macOS App menu and Hide items are omitted, `Preferences…` (`Ctrl+,`) and `Exit`/`Quit` (`Alt+F4` on Windows, `Ctrl+Q` on Linux) move to the File menu, `About` moves to Help, `Ctrl+H` opens Find and Replace, and `F11` toggles Full Screen. Text highlight moves to `Cmd+Shift+H` (macOS) / `Ctrl+Shift+H` (Windows & Linux) in both Rich and Source modes.
 - Added a standalone Chromium Manifest V3 browser extension (`browser-extension/`) to render raw remote `.md` URLs (`text/markdown` and `.md` plain-text links), local `file:///*.md` files (with optional auto-refresh), and right-click selected Markdown snippets in Chrome/Edge/Arc/Brave using note.md's typography, themes (`Default`, `Effie`, warm paper), KaTeX, offline Pele Mermaid diagrams, folded Frontmatter, CriticMarkup annotations, TOC, and Typora-compatible custom CSS.
 
 ## v6.1222.1 — 2026-12-22

@@ -81,7 +81,7 @@ Notes and retrieval for people and agents:
   images open as preview tabs. Renderers load on demand, so a document without
   diagrams costs nothing.
 - **Highlight mark** (`^^text^^` or `==text==`) — yellow highlight in both
-  modes; `Cmd+H` in source view wraps the selection.
+  modes; `Cmd+Shift+H` (macOS) / `Ctrl+Shift+H` (Windows & Linux) toggles highlight on the selection.
 - **Inline annotations** — CriticMarkup-based comments and questions anchored
   in the text, mirrored into the sidecar outline, with `✦` for what AI wrote
   and `●` for what you thought.

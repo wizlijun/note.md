@@ -186,9 +186,10 @@
         return
       }
       let open = '', close = ''
-      if (ev.key === 'b') { open = '**'; close = '**' }
-      else if (ev.key === 'i') { open = '*'; close = '*' }
-      else if (ev.key === 'h') { open = '^^'; close = '^^' }
+      const lower = ev.key.toLowerCase()
+      if (!ev.shiftKey && lower === 'b') { open = '**'; close = '**' }
+      else if (!ev.shiftKey && lower === 'i') { open = '*'; close = '*' }
+      else if (ev.shiftKey && lower === 'h') { open = '^^'; close = '^^' }
       if (open && tabId) {
         ev.preventDefault()
         ev.stopPropagation()

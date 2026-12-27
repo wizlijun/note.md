@@ -1,5 +1,6 @@
 <script lang="ts">
   import { hasPrimaryModifier } from '../lib/primary-modifier'
+  import { isApplePlatformSync } from '../lib/platform-sync'
   import { gfmTableCommand } from '@moraya/core/commands'
   import { onMount, onDestroy, untrack } from 'svelte'
   import type { Tab } from '../lib/tabs.svelte'
@@ -40,7 +41,7 @@
   import NotePopover from '../lib/note-anno/NotePopover.svelte'
   import NoteEditPopup from '../lib/note-anno/NoteEditPopup.svelte'
   import { applySelectAll, handleSelectAllKeydown } from '../lib/editor-select-all'
-  import { setBlockType, wrapIn } from 'prosemirror-commands'
+  import { setBlockType, toggleMark, wrapIn } from 'prosemirror-commands'
   import { wrapInList } from 'prosemirror-schema-list'
   import LinkedReferences from './outline/LinkedReferences.svelte'
   import { pageNameOf } from '../lib/outline/backlinks'
@@ -728,6 +729,29 @@
     // exact selection the right-click menu applies.
     if (handleSelectAllKeydown(event, view)) return
 
+    // ── Highlight: Mod+Shift+H ──
+    // Moved from Mod+H so Cmd+H belongs to native macOS Hide and Ctrl+H
+    // belongs to Windows/Linux Find & Replace.
+    if (mod && shift && !alt && key === 'h') {
+      event.preventDefault()
+      event.stopImmediatePropagation()
+      if (!readOnly) {
+        const highlightMark = s.schema.marks.highlight
+        if (highlightMark) toggleMark(highlightMark, { delimiter: 'caret' })(s, view.dispatch)
+      }
+      view.focus()
+      return
+    }
+    // Block moraya-core's legacy `Mod-h` keymap from hijacking OS shortcuts.
+    if (mod && !shift && !alt && key === 'h') {
+      event.stopImmediatePropagation()
+      if (!isApplePlatformSync()) {
+        event.preventDefault()
+        openFindReplace()
+      }
+      return
+    }
+
     // ── Heading shortcuts: Cmd+1-6 ──
     if (mod && !shift && !alt && /^[1-6]$/.test(event.key)) {
       event.preventDefault()
@@ -985,7 +1009,7 @@
     return parts.join('')
   }
 
-  import { findState } from '../lib/find-replace.svelte'
+  import { findState, openFindReplace } from '../lib/find-replace.svelte'
   import { reveal } from '../lib/outline/reveal.svelte'
   import { extractTocHeadings } from '../lib/toc/headings'
   import { isScrollAtEnd, resolveActiveHeadingIndex } from '../lib/toc/active-heading'
