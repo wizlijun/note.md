@@ -7,6 +7,9 @@ For the full commit history, see the git log.
 
 ## Unreleased
 
+- **Major Rich-mode editing speedup for long Markdown documents (16×–40× faster typing, down to single-digit milliseconds).** Replaced per-keystroke full-document SHA-256 hashing, full-tree validation, and full ProseMirror re-emission with lazy hashing, localized incremental token/node reuse, O(1) dirty-dot updates, and 200 ms debounced content/TOC synchronization with lossless synchronous flush on save, mode switch, tab switch, and close.
+- **Faster full-text search, startup, and diagram-heavy tab switching:** enabled hot-path compiler optimization for search indexing and FTS queries (~34% faster indexing, ~25% faster queries); added built-in theme fingerprint caching, flicker-free window reveal, and parallelized startup initialization; switched Mermaid diagrams to viewport lazy rendering with an SVG LRU cache (flushing automatically before PDF/print export) and activated shared document parse caching; moved blocking Rust filesystem, Git history, theme, and Vault sync commands off the main thread onto async workers. Note: the companion `Fcitx5 for Sumi` input method installer remains Apple Silicon-only on macOS.
+
 ## v6.1227.2 — 2026-12-27
 
 - Restored dual-architecture macOS releases with strict feature parity between Intel (`x86_64`) and Apple Silicon (`aarch64`), bringing Intel Macs up to date with all desktop features, OS-native shortcuts/menus, typography updates, HTML project sharing, and auto-updates (including automatic Rosetta 2 self-healing migration to Apple Silicon when running the Intel build on Apple Silicon). Note: the companion `Fcitx5 for Sumi` input method installer and the `notemd.sumi` plugin market package remain Apple Silicon-only on macOS for now.
