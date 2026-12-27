@@ -3,6 +3,7 @@
 //! user themes dir.
 
 use crate::themes::appearance::{resolve_appearance, title_case_from_stem, Appearance};
+use crate::themes::commands::compile_theme_in_dir;
 use crate::themes::compiler::compile_theme_css;
 use crate::themes::header::parse_header;
 use crate::themes::id::is_valid_theme_id;
@@ -116,10 +117,7 @@ pub fn install_prepared(
         if asset_src.exists() && asset_src.is_dir() {
             copy_dir_all(&asset_src, &themes_dir.join(&theme.id)).map_err(|e| e.to_string())?;
         }
-        let css = std::fs::read_to_string(&dst).map_err(|e| e.to_string())?;
-        let assets = themes_dir.join(&theme.id);
-        let out = compile_theme_css(&css, &theme.id, assets.to_str().unwrap_or(""))?;
-        std::fs::write(compiled_dir.join(&theme.source_file), out).map_err(|e| e.to_string())?;
+        compile_theme_in_dir(themes_dir, &theme.id)?;
         installed += 1;
     }
     cleanup_staging(&report.staging_dir);

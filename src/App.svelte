@@ -471,8 +471,23 @@
     window.addEventListener('online', retryGuestOnline)
 
     ;(async () => {
-      try { await loadSettings() } catch (e) { console.warn('[App] loadSettings:', e) }
-      // Theme CSS is on the first-render path; plugin/sidebar setup is not.
+      // Register built-in side views synchronously before any panel renders.
+      registerBuiltinSideViews()
+
+      // Phase 1 (critical first-frame path): hydrate independent settings & UI
+      // chrome stores in parallel instead of serially awaiting 12+ calls.
+      const [, , , , , , iosPlatform] = await Promise.all([
+        loadSettings().catch(e => console.warn('[App] loadSettings:', e)),
+        loadLocale().catch(e => console.warn('[App] loadLocale:', e)),
+        loadFolderViewState().catch(e => console.warn('[App] loadFolderViewState:', e)),
+        loadOutlineGate().catch(e => console.warn('[App] loadOutlineGate:', e)),
+        loadHistoryGate().catch(e => console.warn('[App] loadHistoryGate:', e)),
+        loadSidePanels().catch(e => console.warn('[App] loadSidePanels:', e)),
+        isIOS().catch(() => false),
+      ])
+      if (disposed) return
+
+      // Theme CSS is on the first-render path; plugin/sidebar background setup is not.
       try {
         const { initializeThemes } = await import('./lib/theme-controller.svelte')
         stopThemes = await initializeThemes()
@@ -480,30 +495,22 @@
       } catch (e) { console.warn('[App] theme init:', e) }
       if (disposed) return
       themeReady = true
-      try { await loadLocale() } catch (e) { console.warn('[App] loadLocale:', e) }
-      // Plugin windows persist their own settings through a self-scoped Host
-      // RPC; mirror those writes so a later global save cannot restore stale
-      // plugin values from this window's memory.
+
+      // Paint-then-show: wait one animation frame so themed DOM commits before
+      // revealing the main window (Rust enforces --cli-background suppression
+      // and an 800ms fallback if this never fires).
+      await new Promise<void>(resolve => requestAnimationFrame(() => resolve()))
+      if (disposed) return
+      if (!iosPlatform && win.label === 'main') {
+        await invoke('reveal_main_window_ready').catch(() => {})
+      }
+
+      // Phase 2 (post-first-frame): run non-blocking host integrations in parallel.
       try {
-        await (await import('./lib/plugins/host-settings.svelte')).initPluginSettingsHost()
-      } catch (e) { console.warn('[App] initPluginSettingsHost:', e) }
-      // Power Mode:配置从 settings 插件域读,并监听插件窗口经 RPC 推来的更新。
-      try {
-        await (await import('./lib/power-mode/host-config.svelte')).initPowerModeHost()
-      } catch (e) { console.warn('[App] initPowerModeHost:', e) }
-      await loadFolderViewState()
-      await loadOutlineGate()
-      await loadHistoryGate()
-      // Register the built-in side views before the panels first render so the
-      // registry is populated; loadSidePanels() then hydrates per-side visibility/
-      // width/active tab (migrating legacy outline/history/folderView settings).
-      registerBuiltinSideViews()
-      await loadSidePanels()
-      await loadOutlineDirs()
-      await (await import('./lib/quick-note.svelte')).loadInboxDir()
-      const { migrateMirrorMeta } = await import('./lib/sotvault.svelte')
-      void migrateMirrorMeta()
-      await initActivePluginIds()
+        const { installHoverInvalidator } = await import('./lib/mdblock-hover/hover-store.svelte')
+        installHoverInvalidator()
+      } catch (e) { console.warn('[App] installHoverInvalidator:', e) }
+      stopAutoSave = startAutoSaveWatcher()
 
       // Kick off auto-update check (1.5s delay built in, 20h cache).
       // Fire-and-forget — failures stay silent in the banner; Settings shows them.
@@ -515,26 +522,39 @@
           console.warn('[App] updater init:', e)
         }
       })()
-      try {
-        const { installHoverInvalidator } = await import('./lib/mdblock-hover/hover-store.svelte')
-        installHoverInvalidator()
-      } catch (e) { console.warn('[App] installHoverInvalidator:', e) }
-      stopAutoSave = startAutoSaveWatcher()
 
-      if (await isIOS()) {
-        pluginRuntime.manifests = []
-        attachStatusListener()
-        await refreshStatus()
-
-        document.addEventListener('visibilitychange', () => {
-          if (document.visibilityState === 'visible' && vaultStore.configured) {
-            void syncNow()
-          }
-        })
-      } else {
-        try { await refreshPluginManifests() }
-        catch (e) { console.warn('[App] get_plugin_manifests:', e) }
-      }
+      await Promise.allSettled([
+        // Plugin windows persist their own settings through a self-scoped Host
+        // RPC; mirror those writes so a later global save cannot restore stale
+        // plugin values from this window's memory.
+        import('./lib/plugins/host-settings.svelte')
+          .then(m => m.initPluginSettingsHost())
+          .catch(e => console.warn('[App] initPluginSettingsHost:', e)),
+        // Power Mode:配置从 settings 插件域读,并监听插件窗口经 RPC 推来的更新。
+        import('./lib/power-mode/host-config.svelte')
+          .then(m => m.initPowerModeHost())
+          .catch(e => console.warn('[App] initPowerModeHost:', e)),
+        loadOutlineDirs().catch(e => console.warn('[App] loadOutlineDirs:', e)),
+        import('./lib/quick-note.svelte')
+          .then(m => m.loadInboxDir())
+          .catch(e => console.warn('[App] loadInboxDir:', e)),
+        iosPlatform
+          ? (async () => {
+              pluginRuntime.manifests = []
+              attachStatusListener()
+              await refreshStatus()
+              document.addEventListener('visibilitychange', () => {
+                if (document.visibilityState === 'visible' && vaultStore.configured) {
+                  void syncNow()
+                }
+              })
+            })()
+          : Promise.allSettled([
+              initActivePluginIds().catch(e => console.warn('[App] initActivePluginIds:', e)),
+              refreshPluginManifests().catch(e => console.warn('[App] get_plugin_manifests:', e)),
+            ]),
+      ])
+      if (disposed) return
       // CLI/background launches also own a hidden main webview. Onboarding
       // belongs to the first visible GUI session, ahead of the CLI nudge.
       let firstVisiblePromptStarted = false
@@ -713,7 +733,14 @@
       // Populate DrawerNav open history now that settings (recentFiles) and the
       // vault root are loaded. installRecentsSync deliberately skips this — it
       // can run before loadSettings finishes.
-      void refreshSotvault().then(async () => { await refreshGuests(sotvaultStore.vaultRoot); await refreshRecentMenu() }).catch((e) => console.warn('[App] recents init:', e))
+      void refreshSotvault().then(async () => {
+        const { migrateMirrorMeta } = await import('./lib/sotvault.svelte')
+        await Promise.allSettled([
+          refreshGuests(sotvaultStore.vaultRoot),
+          refreshRecentMenu(),
+          migrateMirrorMeta(),
+        ])
+      }).catch((e) => console.warn('[App] recents init:', e))
     })()
 
     const sumiExitListeners = Promise.all([

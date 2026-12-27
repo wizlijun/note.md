@@ -1,12 +1,136 @@
+use std::collections::HashSet;
+use std::path::{Path, PathBuf};
+use std::time::UNIX_EPOCH;
 use crate::themes::compiler::compile_theme_css;
 use crate::themes::import::{prepare_import, install_prepared, cleanup_staging, ImportReport};
-use crate::themes::paths::{compiled_path, ensure_dirs, source_path, themes_dir, asset_dir};
+use crate::themes::paths::{compiled_path, ensure_dirs, source_path, themes_dir};
 use crate::themes::registry::{scan_themes_dir, ThemeMeta};
 use tauri::{Emitter, Manager};
 
 /// Ids of the themes we ship with the app. Used for the `built_in` flag and
 /// the "Restore built-in themes" affordance.
 pub const BUILT_IN_THEME_IDS: &[&str] = &["default", "effie"];
+
+const FINGERPRINT_SCHEMA: &str = "v1";
+
+fn fingerprint_path(themes_dir: &Path, id: &str) -> PathBuf {
+    themes_dir.join(".compiled").join(format!("{id}.fp"))
+}
+
+/// Lightweight source fingerprint: schema + app version + file byte size + mtime.
+pub fn compute_source_fingerprint(source: &Path) -> Result<String, String> {
+    let meta = std::fs::metadata(source).map_err(|e| format!("stat {source:?}: {e}"))?;
+    let modified = meta
+        .modified()
+        .map_err(|e| format!("mtime {source:?}: {e}"))?
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default();
+    Ok(format!(
+        "{FINGERPRINT_SCHEMA}|{}|{}|{}|{}",
+        env!("CARGO_PKG_VERSION"),
+        meta.len(),
+        modified.as_secs(),
+        modified.subsec_nanos()
+    ))
+}
+
+/// True when `.compiled/<id>.css` exists and `.compiled/<id>.fp` matches the
+/// current source CSS metadata and app version.
+pub fn is_compiled_fresh(themes_dir: &Path, id: &str) -> bool {
+    let src = themes_dir.join(format!("{id}.css"));
+    let compiled = themes_dir.join(".compiled").join(format!("{id}.css"));
+    if !compiled.is_file() {
+        return false;
+    }
+    let Ok(expected) = compute_source_fingerprint(&src) else {
+        return false;
+    };
+    let Ok(recorded) = std::fs::read_to_string(fingerprint_path(themes_dir, id)) else {
+        return false;
+    };
+    recorded.trim() == expected
+}
+
+/// Compile `themes_dir/<id>.css` into `themes_dir/.compiled/<id>.css` atomically
+/// and persist its fingerprint sidecar `.compiled/<id>.fp`.
+pub fn compile_theme_in_dir(themes_dir: &Path, id: &str) -> Result<(), String> {
+    let compiled_dir = themes_dir.join(".compiled");
+    std::fs::create_dir_all(&compiled_dir).map_err(|e| e.to_string())?;
+    let source = themes_dir.join(format!("{id}.css"));
+    let compiled = compiled_dir.join(format!("{id}.css"));
+    let assets = themes_dir.join(id);
+    let fp = compute_source_fingerprint(&source)?;
+    let src = std::fs::read_to_string(&source).map_err(|e| e.to_string())?;
+    let out = compile_theme_css(&src, id, assets.to_str().unwrap_or(""))?;
+    // Atomic write via temp file in same directory so concurrent readers never see half-written CSS.
+    let tmp = compiled_dir.join(format!(
+        ".{id}.css.tmp.{}.{:?}",
+        std::process::id(),
+        std::thread::current().id()
+    ));
+    std::fs::write(&tmp, out).map_err(|e| e.to_string())?;
+    if let Err(e) = std::fs::rename(&tmp, &compiled) {
+        let _ = std::fs::remove_file(&tmp);
+        return Err(e.to_string());
+    }
+    let _ = std::fs::write(fingerprint_path(themes_dir, id), format!("{fp}\n"));
+    Ok(())
+}
+
+/// Compile `id` only if missing or stale. Returns `Ok(true)` if compiled, `Ok(false)` if skipped.
+pub fn ensure_theme_compiled_in_dir(themes_dir: &Path, id: &str) -> Result<bool, String> {
+    if is_compiled_fresh(themes_dir, id) {
+        return Ok(false);
+    }
+    compile_theme_in_dir(themes_dir, id)?;
+    Ok(true)
+}
+
+/// Startup incremental theme bootstrap for a themes directory:
+/// - Synchronously ensures only `active_ids` (deduplicated; falls back to `"default"`) are compiled.
+/// - Returns `(compiled_active_count, inactive_ids)` so callers can compile inactive themes
+///   incrementally on a background thread without blocking cold start.
+pub fn bootstrap_themes_in_dir(
+    themes_dir: &Path,
+    active_ids: &[String],
+) -> Result<(usize, Vec<String>), String> {
+    std::fs::create_dir_all(themes_dir.join(".compiled")).map_err(|e| e.to_string())?;
+    let all = scan_themes_dir(themes_dir, BUILT_IN_THEME_IDS)?;
+    let available: HashSet<&str> = all.iter().map(|m| m.id.as_str()).collect();
+
+    let mut active_set: HashSet<String> = HashSet::new();
+    let mut ordered_active: Vec<String> = Vec::new();
+    for id in active_ids {
+        let resolved = if available.contains(id.as_str()) {
+            id.as_str()
+        } else if available.contains(DEFAULT_THEME_ID) {
+            DEFAULT_THEME_ID
+        } else {
+            continue;
+        };
+        if active_set.insert(resolved.to_string()) {
+            ordered_active.push(resolved.to_string());
+        }
+    }
+    if ordered_active.is_empty() && available.contains(DEFAULT_THEME_ID) {
+        active_set.insert(DEFAULT_THEME_ID.to_string());
+        ordered_active.push(DEFAULT_THEME_ID.to_string());
+    }
+
+    let mut compiled_active = 0usize;
+    for id in &ordered_active {
+        if ensure_theme_compiled_in_dir(themes_dir, id)? {
+            compiled_active += 1;
+        }
+    }
+
+    let inactive: Vec<String> = all
+        .into_iter()
+        .map(|m| m.id)
+        .filter(|id| !active_set.contains(id))
+        .collect();
+    Ok((compiled_active, inactive))
+}
 
 #[tauri::command]
 pub fn theme_list(app: tauri::AppHandle) -> Result<Vec<ThemeMeta>, String> {
@@ -33,6 +157,8 @@ pub fn theme_reveal(app: tauri::AppHandle) -> Result<(), String> {
 /// tauri-plugin-fs scope permission for the app-data directory.
 #[tauri::command]
 pub fn theme_load_compiled(app: tauri::AppHandle, id: String) -> Result<String, String> {
+    let dir = themes_dir(&app)?;
+    let _ = ensure_theme_compiled_in_dir(&dir, &id);
     let path = compiled_path(&app, &id)?;
     let css = std::fs::read_to_string(&path).map_err(|e| format!("read {path:?}: {e}"))?;
     Ok(theme_css_with_local_fonts(&id, css))
@@ -78,13 +204,9 @@ fn theme_css_with_local_fonts(id: &str, css: String) -> String {
 #[tauri::command]
 pub fn theme_recompile(app: tauri::AppHandle, id: String) -> Result<(), String> {
     ensure_dirs(&app)?;
-    let source = source_path(&app, &id)?;
-    let compiled = compiled_path(&app, &id)?;
-    let assets = asset_dir(&app, &id)?;
-    let src = std::fs::read_to_string(&source).map_err(|e| e.to_string())?;
-    let out = compile_theme_css(&src, &id, assets.to_str().unwrap_or(""))?;
-    std::fs::write(&compiled, out).map_err(|e| e.to_string())?;
-    Ok(())
+    let _ = source_path(&app, &id)?;
+    let dir = themes_dir(&app)?;
+    compile_theme_in_dir(&dir, &id)
 }
 
 #[tauri::command]
@@ -203,7 +325,7 @@ pub(crate) fn parse_theme_settings(settings: &serde_json::Value) -> (String, Str
 /// Read `<app config dir>/settings.json` and hand its parsed value to
 /// [`parse_theme_settings`]. A missing/unreadable/invalid file yields `Null`,
 /// which the parser maps to the defaults.
-fn read_theme_settings<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> (String, String, bool) {
+pub(crate) fn read_theme_settings<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> (String, String, bool) {
     let value = app
         .path()
         .app_config_dir()
@@ -507,5 +629,44 @@ mod tests {
             parse_theme_settings(&v),
             ("default".to_string(), "default".to_string(), true)
         );
+    }
+
+    #[test]
+    fn fingerprint_bootstrap_skips_fresh_themes_and_defers_inactive() {
+        let dir = tempfile::tempdir().unwrap();
+        let themes = dir.path();
+        std::fs::write(themes.join("default.css"), "#write { color: #111; }\n").unwrap();
+        std::fs::write(themes.join("effie.css"), "#write { color: #222; }\n").unwrap();
+        std::fs::write(themes.join("custom.css"), "#write { color: #333; }\n").unwrap();
+
+        let active = vec!["default".to_string()];
+        let (compiled_cold, inactive) = bootstrap_themes_in_dir(themes, &active).unwrap();
+        assert_eq!(compiled_cold, 1);
+        assert!(themes.join(".compiled/default.css").is_file());
+        assert!(themes.join(".compiled/default.fp").is_file());
+        assert!(!themes.join(".compiled/effie.css").exists());
+        assert!(inactive.contains(&"effie".to_string()));
+        assert!(inactive.contains(&"custom".to_string()));
+
+        // Second warm launch skips active compilation completely.
+        let (compiled_warm, _) = bootstrap_themes_in_dir(themes, &active).unwrap();
+        assert_eq!(compiled_warm, 0);
+
+        // Editing the source CSS invalidates the fingerprint and recompiles.
+        std::fs::write(themes.join("default.css"), "#write { color: #444; font-size: 16px; }\n").unwrap();
+        let (compiled_after_edit, _) = bootstrap_themes_in_dir(themes, &active).unwrap();
+        assert_eq!(compiled_after_edit, 1);
+    }
+
+    #[test]
+    fn ensure_theme_compiled_in_dir_compiles_on_demand_when_missing() {
+        let dir = tempfile::tempdir().unwrap();
+        let themes = dir.path();
+        std::fs::write(themes.join("effie.css"), "#write { color: #222; }\n").unwrap();
+        assert!(ensure_theme_compiled_in_dir(themes, "effie").unwrap());
+        assert!(!ensure_theme_compiled_in_dir(themes, "effie").unwrap());
+        // Removing compiled output triggers rebuild even if .fp still exists.
+        std::fs::remove_file(themes.join(".compiled/effie.css")).unwrap();
+        assert!(ensure_theme_compiled_in_dir(themes, "effie").unwrap());
     }
 }

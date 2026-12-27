@@ -7,7 +7,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
-use notemd_lib::themes::compiler::compile_theme_css;
+use notemd_lib::themes::commands::{bootstrap_themes_in_dir, ensure_theme_compiled_in_dir};
 use searchidx::{ScanOptions, SearchIndex};
 
 fn percentile(sorted: &[f64], p: f64) -> f64 {
@@ -154,24 +154,23 @@ fn bench_themes_bootstrap() -> serde_json::Value {
     let dir = tempfile::tempdir().expect("tempdir themes");
     let themes_dir = dir.path().join("themes");
     let ids = prepare_themes_dir(&themes_dir, &res_themes);
-    let compiled_dir = themes_dir.join(".compiled");
+    let active = vec!["default".to_string(), "effie".to_string()];
 
-    // Baseline pass: compiles every theme unconditionally (matches pre-P0-2 bootstrap_themes).
-    let run_full_compile = || -> f64 {
-        let t0 = Instant::now();
-        for id in &ids {
-            let src = fs::read_to_string(themes_dir.join(format!("{id}.css"))).expect("read css");
-            let assets = themes_dir.join(id);
-            let out = compile_theme_css(&src, id, assets.to_str().unwrap_or("")).expect("compile css");
-            fs::write(compiled_dir.join(format!("{id}.css")), out).expect("write compiled");
-        }
-        t0.elapsed().as_secs_f64() * 1000.0
-    };
+    // Cold pass: first boot compiles active themes + background pass compiles inactive themes.
+    let t0 = Instant::now();
+    let (_compiled, inactive) = bootstrap_themes_in_dir(&themes_dir, &active).expect("cold bootstrap");
+    for id in &inactive {
+        let _ = ensure_theme_compiled_in_dir(&themes_dir, id).expect("compile inactive");
+    }
+    let cold_ms = t0.elapsed().as_secs_f64() * 1000.0;
 
-    let cold_ms = run_full_compile();
+    // Warm passes: fingerprints match, bootstrap_themes_in_dir skips compilation on main thread.
     let mut warm_samples = Vec::with_capacity(5);
     for _ in 0..5 {
-        warm_samples.push(run_full_compile());
+        let wt0 = Instant::now();
+        let (compiled, _inactive) = bootstrap_themes_in_dir(&themes_dir, &active).expect("warm bootstrap");
+        assert_eq!(compiled, 0, "warm bootstrap should skip compilation");
+        warm_samples.push(wt0.elapsed().as_secs_f64() * 1000.0);
     }
     warm_samples.sort_by(|a, b| a.total_cmp(b));
 

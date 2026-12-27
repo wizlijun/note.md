@@ -1029,7 +1029,51 @@ fn git_proxy_set(value: String) -> Result<String, String> {
 }
 
 #[cfg(not(target_os = "ios"))]
+struct MainStartupReveal {
+    suppress_initial_show: bool,
+    revealed: std::sync::atomic::AtomicBool,
+}
+
+#[cfg(not(target_os = "ios"))]
+impl MainStartupReveal {
+    fn new(suppress_initial_show: bool) -> Self {
+        Self {
+            suppress_initial_show,
+            revealed: std::sync::atomic::AtomicBool::new(false),
+        }
+    }
+
+    /// Returns `true` if this call should reveal the main window now.
+    /// Hidden launches (`--cli-background` / action launches) stay suppressed,
+    /// and subsequent calls after the first reveal are no-ops.
+    fn try_claim_initial_reveal(&self) -> bool {
+        if self.suppress_initial_show {
+            return false;
+        }
+        !self.revealed.swap(true, std::sync::atomic::Ordering::SeqCst)
+    }
+
+    fn mark_revealed(&self) {
+        self.revealed.store(true, std::sync::atomic::Ordering::SeqCst);
+    }
+}
+
+#[cfg(not(target_os = "ios"))]
+#[tauri::command]
+fn reveal_main_window_ready(app: tauri::AppHandle) {
+    if let Some(state) = app.try_state::<MainStartupReveal>() {
+        if !state.try_claim_initial_reveal() {
+            return;
+        }
+    }
+    show_main_window(&app);
+}
+
+#[cfg(not(target_os = "ios"))]
 fn show_main_window<R: tauri::Runtime>(app: &tauri::AppHandle<R>) {
+    if let Some(state) = app.try_state::<MainStartupReveal>() {
+        state.mark_revealed();
+    }
     let win = app.get_webview_window("main").or_else(|| {
         // Window might have been destroyed, recreate it.
         tauri::WebviewWindowBuilder::new(app, "main", tauri::WebviewUrl::default())
@@ -1420,7 +1464,11 @@ fn configure_gui_windows(config: &mut tauri::Config, decorations: bool, hide_mai
 
 #[cfg(not(target_os = "ios"))]
 fn window_state_flags(os: &str) -> tauri_plugin_window_state::StateFlags {
-    let flags = tauri_plugin_window_state::StateFlags::all();
+    // Never let window-state restore VISIBLE before the frontend paints its
+    // themed first frame (main starts with `visible: false` in tauri.conf.json
+    // and reveals on `reveal_main_window_ready` or the 800ms safety fallback).
+    let flags = tauri_plugin_window_state::StateFlags::all()
+        - tauri_plugin_window_state::StateFlags::VISIBLE;
     if os == "linux" { flags - tauri_plugin_window_state::StateFlags::DECORATIONS } else { flags }
 }
 
@@ -1600,6 +1648,7 @@ pub fn run() {
                 sumi::sumi_flush, sumi::sumi_detach, sumi::sumi_close, sumi::sumi_source_save,
                 sumi::sumi_bounds, sumi::sumi_visible, sumi::sumi_focus, sumi::sumi_rebase_draft,
                 platform::desktop_capabilities,
+                reveal_main_window_ready,
                 quit_app,
                 finish_sumi_exit,
                 drain_pending_files,
@@ -1769,11 +1818,36 @@ pub fn run() {
             log_bus::init(app.handle().clone());
 
             #[cfg(not(target_os = "ios"))]
-            if argv_requests_cli_background(&std::env::args().collect::<Vec<_>>()) {
-                if let Some(window) = app.get_webview_window("main") {
-                    let _ = window.hide();
+            {
+                let argv = std::env::args().collect::<Vec<_>>();
+                let hide_main = launch_actions::parse(&argv).has_action
+                    || argv_requests_cli_background(&argv);
+                app.manage(MainStartupReveal::new(hide_main));
+                if argv_requests_cli_background(&argv) {
+                    if let Some(window) = app.get_webview_window("main") {
+                        let _ = window.hide();
+                    }
+                    dlog("CLI background launch: main window hidden");
                 }
-                dlog("CLI background launch: main window hidden");
+                if !hide_main {
+                    // Safety net: if the frontend hasn't signalled first-frame
+                    // ready within 800ms, show the main window anyway so startup
+                    // can never strand a hidden window.
+                    let fallback_app = app.handle().clone();
+                    std::thread::spawn(move || {
+                        std::thread::sleep(std::time::Duration::from_millis(800));
+                        let should_show = fallback_app
+                            .try_state::<MainStartupReveal>()
+                            .map(|s| s.try_claim_initial_reveal())
+                            .unwrap_or(false);
+                        if should_show {
+                            let show_handle = fallback_app.clone();
+                            let _ = fallback_app.run_on_main_thread(move || {
+                                show_main_window(&show_handle);
+                            });
+                        }
+                    });
+                }
             }
 
             // Dev builds: drop the webview HTTP cache on every launch. Vite's
@@ -2199,13 +2273,24 @@ pub fn run() {
 #[cfg(not(target_os = "ios"))]
 fn bootstrap_themes(app: &tauri::AppHandle) -> Result<(), String> {
     use themes::paths::{themes_dir, ensure_dirs};
-    use themes::commands::BUILT_IN_THEME_IDS;
+    use themes::commands::{BUILT_IN_THEME_IDS, bootstrap_themes_in_dir, ensure_theme_compiled_in_dir, read_theme_settings};
 
     ensure_dirs(app)?;
     let res_dir = app.path().resource_dir().map_err(|e| e.to_string())?.join("resources").join("themes");
     let themes = themes_dir(app)?;
     themes::migration::sync_built_ins(&res_dir, &themes, BUILT_IN_THEME_IDS)?;
-    let _ = themes::commands::theme_recompile_all(app.clone());
+    let (light_id, dark_id, _) = read_theme_settings(app);
+    let active_ids = vec![light_id, dark_id];
+    let (_compiled_active, inactive_ids) = bootstrap_themes_in_dir(&themes, &active_ids)?;
+    if !inactive_ids.is_empty() {
+        std::thread::spawn(move || {
+            for id in inactive_ids {
+                if let Err(e) = ensure_theme_compiled_in_dir(&themes, &id) {
+                    eprintln!("[themes] background compile failed for {id}: {e}");
+                }
+            }
+        });
+    }
     Ok(())
 }
 
@@ -3532,8 +3617,24 @@ mod linux_gui_config_tests {
     fn linux_state_restore_cannot_override_native_decoration_policy() {
         use tauri_plugin_window_state::StateFlags;
         assert!(!super::window_state_flags("linux").contains(StateFlags::DECORATIONS));
-        assert!(super::window_state_flags("linux").contains(StateFlags::VISIBLE));
+        assert!(!super::window_state_flags("linux").contains(StateFlags::VISIBLE));
+        assert!(!super::window_state_flags("macos").contains(StateFlags::VISIBLE));
         assert!(super::window_state_flags("macos").contains(StateFlags::DECORATIONS));
+        assert!(super::window_state_flags("macos").contains(StateFlags::SIZE));
+    }
+    #[test]
+    fn startup_reveal_honors_hidden_launches_and_is_idempotent() {
+        let hidden = super::MainStartupReveal::new(true);
+        assert!(!hidden.try_claim_initial_reveal());
+        assert!(!hidden.try_claim_initial_reveal());
+
+        let normal = super::MainStartupReveal::new(false);
+        assert!(normal.try_claim_initial_reveal());
+        assert!(!normal.try_claim_initial_reveal());
+
+        let pre_shown = super::MainStartupReveal::new(false);
+        pre_shown.mark_revealed();
+        assert!(!pre_shown.try_claim_initial_reveal());
     }
     #[test]
     fn ordinary_launch_preserves_initial_visibility_and_focus() {

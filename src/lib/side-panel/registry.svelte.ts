@@ -96,9 +96,11 @@ export async function toggleSideView(id: string): Promise<void> {
 /** Hydrate per-side state; migrate from legacy keys on first run. */
 export async function loadSidePanels(): Promise<void> {
   const s = await getStore()
+  let migrated = false
 
   const leftVisible = await s.get<boolean>('sidebar.left.visible')
   if (leftVisible === undefined) {
+    migrated = true
     const m = migrateLeft({
       visible: await s.get<boolean>('folderView.visible'),
       width: await s.get<number>('folderView.width'),
@@ -117,6 +119,7 @@ export async function loadSidePanels(): Promise<void> {
 
   const rightVisible = await s.get<boolean>('sidebar.right.visible')
   if (rightVisible === undefined) {
+    migrated = true
     const m = migrateRight({
       outlineVisible: await s.get<boolean>('outline.visible'),
       outlineWidth: await s.get<number>('outline.width'),
@@ -135,7 +138,9 @@ export async function loadSidePanels(): Promise<void> {
     }
   }
 
-  await s.save()
+  if (migrated) {
+    await s.save()
+  }
 }
 
 /** Register the built-in views. Idempotent; call once at startup. */
