@@ -153,8 +153,9 @@ panic = "abort"       # no unwinding tables
 strip = true          # strip debug symbols
 incremental = false
 
-# Hot-path crates run at opt-level = 2 for SIMD/loop vectorization while UI and
-# glue code stay at "z" to keep binary growth within budget (< 1 MB).
+# Hot-path crates run at opt-level = 2 for SIMD/loop vectorization while UI,
+# CSS parser (skipped on warm launch by P0-2), and glue code stay at "z" to
+# keep binary growth strictly within budget (< 1.0 MB).
 [profile.release.package.searchidx]
 opt-level = 2
 
@@ -170,12 +171,6 @@ opt-level = 2
 [profile.release.package.pulldown-cmark]
 opt-level = 2
 
-[profile.release.package.regex]
-opt-level = 2
-
-[profile.release.package.regex-automata]
-opt-level = 2
-
 [profile.release.package.aho-corasick]
 opt-level = 2
 
@@ -183,12 +178,6 @@ opt-level = 2
 opt-level = 2
 
 [profile.release.package.sha2]
-opt-level = 2
-
-[profile.release.package.lightningcss]
-opt-level = 2
-
-[profile.release.package.write-core]
 opt-level = 2
 
 # Keep GTK native overlays compatible with the runtime resize event handlers.
