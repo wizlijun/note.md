@@ -1,9 +1,49 @@
 import type {Node} from 'prosemirror-model'
 import {EditorState,type Transaction} from 'prosemirror-state'
+import {AddMarkStep,AttrStep,RemoveMarkStep,ReplaceStep} from 'prosemirror-transform'
 import {gfmTableCommand,type GfmTableAction} from '@moraya/core/commands'
 import type {FileRootCorrespondence,SourceSession} from '@moraya/core'
 import type {TableImage,TableDelta} from '@moraya/core/source-history'
 import type {FileState} from './file-contract'
+
+function fragmentContainsTable(doc:Node['content']):boolean {
+ let found=false
+ for(let i=0;i<doc.childCount;i++){
+  const child=doc.child(i)
+  if(child.type.name==='table'){return true}
+  if(!child.isLeaf&&child.content.size){
+   child.descendants(n=>{if(n.type.name==='table'){found=true;return false}return true})
+   if(found)return true
+  }
+ }
+ return false
+}
+
+/**
+ * O(steps) fast filter: returns false when a transaction only edits inline text
+ * or non-table attributes/marks and cannot possibly create, delete, or alter a table.
+ */
+export function txMayTouchTable(tr:Transaction):boolean {
+ for(let i=0;i<tr.steps.length;i++){
+  const step=tr.steps[i],proto=Object.getPrototypeOf(step)
+  if(proto===ReplaceStep.prototype){
+   const s=step as ReplaceStep,before=tr.docs[i]
+   if(s.slice.openStart||s.slice.openEnd||fragmentContainsTable(s.slice.content))return true
+   const a=before.resolve(s.from),b=before.resolve(s.to)
+   if(!a.sameParent(b)||!a.parent.inlineContent)return true
+   for(let d=a.depth;d>0;d--)if(a.node(d).type.name==='table')return true
+   continue
+  }
+  if(proto===AddMarkStep.prototype||proto===RemoveMarkStep.prototype)continue
+  if(proto===AttrStep.prototype){
+   const node=tr.docs[i].nodeAt((step as AttrStep).pos)
+   if(node?.type.name==='table'||node?.type.name==='table_cell'||node?.type.name==='table_header')return true
+   continue
+  }
+  return true
+ }
+ return false
+}
 
 export function scanTables(doc:Node):TableImage[]{
  const tables:TableImage[]=[]
@@ -21,7 +61,13 @@ export function scanTables(doc:Node):TableImage[]{
  return tables
 }
 const image=(position:number,columns:number,widths:readonly (number|null)[]):TableImage=>Object.freeze({position,columns,widths:Object.freeze([...widths])})
-export const sameTableImage=(a:TableImage|null|undefined,b:TableImage|null|undefined):boolean=>JSON.stringify(a??null)===JSON.stringify(b??null)
+export function sameTableImage(a:TableImage|null|undefined,b:TableImage|null|undefined):boolean {
+ if(!a&&!b)return true
+ if(!a||!b)return false
+ if(a.position!==b.position||a.columns!==b.columns||a.widths.length!==b.widths.length)return false
+ for(let i=0;i<a.widths.length;i++)if(a.widths[i]!==b.widths[i])return false
+ return true
+}
 export function initialLayout(doc:Node,ids:()=>string):ReadonlyMap<string,TableImage>{return new Map(scanTables(doc).map(t=>[ids(),t]))}
 export function layoutDeltas(before:ReadonlyMap<string,TableImage>,after:ReadonlyMap<string,TableImage>):readonly TableDelta[]{
  const deltas:TableDelta[]=[]
@@ -57,6 +103,7 @@ export function verifyTableIntent(state:EditorState,tr:Transaction):TableIntent|
 /** Keep an occurrence only when its mapped outer boundary survives, or a
  * verified whole-table producer supplies the structural correspondence. */
 export function richLayout(base:FileState,tr:Transaction,ids:()=>string,hint:TableIntent|null):ReadonlyMap<string,TableImage>{
+ if(base.layout.size===0&&!hint&&!txMayTouchTable(tr))return base.layout
  const tables=scanTables(tr.doc),next=new Map<string,TableImage>(),claimed=new Set<number>()
  for(const [id,old] of base.layout){
   const original=tr.before.nodeAt(old.position);if(!original)throw Error('invalid-file-layout')

@@ -90,7 +90,7 @@ describe('P0-5 frontend performance baseline', () => {
           adapters: { mediaResolver: new BrowserMediaResolver() },
           render: { enableMath: false, enableMermaid: false, enableImageSelection: false },
         },
-        { styles: 'host' },
+        { styles: 'host', strictValidate: false },
       )
       const insertPos = Math.min(40, Math.max(2, session.view.state.doc.content.size - 2))
       // Warmup

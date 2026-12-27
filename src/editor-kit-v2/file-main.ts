@@ -29,6 +29,7 @@ export interface FileMountWiring {
   onDelta?: (delta: ObserverDelta) => void
   externalSource?: boolean
   imeGuard?: ImeGuard
+  strictValidate?: boolean
   notify?(text: string): void
   onInputBlocked?(error: FileInputBlockedError): void
 }
@@ -39,6 +40,7 @@ export interface FileMountSession extends MountedFileEditor {
   attachSource(textarea: HTMLTextAreaElement, options?: FileSourceOptions): FileSourceInput
   attach(container: HTMLElement): void
   flushForDetach(): Promise<FileSnapshot>
+  registerFlushHook(listener: (snapshot: FileSnapshot) => void): () => void
   insertSlashNote(seed?: string): boolean
   insertSlashAttachment(kind: 'image' | 'file', href: string): boolean
 }
@@ -57,6 +59,7 @@ export async function mountFileEditor(container: HTMLElement, options: MountFile
   let schema: Schema
   let basePlugins: Plugin[] = []
   let source: FileSourceInput | undefined
+  const flushHooks = new Set<(snapshot: FileSnapshot) => void>()
   let unbindRichHistory = () => {}, unbindSourceHistory = () => {}
   let pane: HTMLElement | undefined
   let mode: 'rich' | 'source' = 'rich'
@@ -147,7 +150,11 @@ export async function mountFileEditor(container: HTMLElement, options: MountFile
         })
         await source?.flush()
         if (!flushNote()) throw new FileInputBlockedError('annotation-pending')
-        return controller.snapshot()
+        const snap = controller.snapshot()
+        for (const hook of [...flushHooks]) {
+          try { hook(snap) } catch (error) { console.error('File editor flush hook failed', error) }
+        }
+        return snap
       } catch (error) {
         if (error instanceof FileInputBlockedError) {
           try {
@@ -175,7 +182,9 @@ export async function mountFileEditor(container: HTMLElement, options: MountFile
       observe(listener) { richCompositionListeners.add(listener); return () => { richCompositionListeners.delete(listener) } },
     })
     const decoration = new Plugin({ props: { decorations(state) {
+      if (layers.size === 0) return DecorationSet.empty
       const items = [...layers.values()].flat(), decorations: Decoration[] = []
+      if (items.length === 0) return DecorationSet.empty
       state.doc.forEach((node, pos) => {
         const selected = items.filter(item => item.blockId === node.attrs.cdrBlockId)
         if (selected.length) decorations.push(Decoration.node(pos, pos + node.nodeSize, {
@@ -185,7 +194,7 @@ export async function mountFileEditor(container: HTMLElement, options: MountFile
       return DecorationSet.create(state.doc, decorations)
     }, nodeViews: { table: resize.nodeView } } })
     const result = createFileController({ raw: file.raw, authority: file.authority, recovery: file.recovery, schema, ids,
-      plugins: [resize.plugin, decoration, ...basePlugins], policy: nextPolicy, onDelta: wiring.onDelta })
+      plugins: [resize.plugin, decoration, ...basePlugins], policy: nextPolicy, onDelta: wiring.onDelta, strictValidate: wiring.strictValidate })
     result.setReadOnly(readOnly)
     return result
   }
@@ -391,6 +400,7 @@ export async function mountFileEditor(container: HTMLElement, options: MountFile
   return {
     owner, annotations, menus, closeIfSaved: expected => close(expected), get baselineIdentity() { return controller }, get view() { return instance.view }, attachSource,
     async flushForDetach() { const value = await owner.flush(); finishOwnedEdit(); return value },
+    registerFlushHook(listener) { flushHooks.add(listener); return () => { flushHooks.delete(listener) } },
     insertSlashNote,
     insertSlashAttachment(kind, href) {
       if (closed || detached || mode !== 'rich' || blocked()) return false

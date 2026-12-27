@@ -3,12 +3,12 @@ import type {EditorView} from 'prosemirror-view'
 import {Fragment,Slice,type Node,type Schema} from 'prosemirror-model'
 import {Step,ReplaceStep,ReplaceAroundStep,AddMarkStep,RemoveMarkStep,AddNodeMarkStep,RemoveNodeMarkStep,AttrStep} from 'prosemirror-transform'
 import {history,closeHistory} from 'prosemirror-history'
-import {createSourceSession,prepareFileSourceEdits,applySourceBlockTransaction,prepareSourceListBoundarySteps,type SourcePatch} from '@moraya/core'
+import {createSourceSession,prepareFileSourceEdits,applySourceBlockTransaction,prepareSourceListBoundarySteps,type SourcePatch,type SourceSession} from '@moraya/core'
 import {SourceHistoryStep,TableLayoutStep,type TableImage} from '@moraya/core/source-history'
-import type {FileIds,FileRecovery,FilePolicy,ObserverDelta,FileResult,FileState,FileSnapshot,FileSlashCommand} from './file-contract'
+import type {FileBinding,FileIds,FileRecovery,FilePolicy,ObserverDelta,FileResult,FileState,FileSnapshot,FileSlashCommand} from './file-contract'
 import {restoreRecovery,restoreBindings,projectBindings,nextBindings,validateBindings} from './file-bindings'
 import {createFileProjection,neutralize} from './file-projection'
-import {initialLayout,sourceLayout,richLayout,layoutDeltas,validateLayout,sameTableImage,verifyTableIntent} from './file-layout'
+import {initialLayout,sourceLayout,richLayout,layoutDeltas,validateLayout,sameTableImage,verifyTableIntent,txMayTouchTable} from './file-layout'
 import {createFileHistory} from './file-history'
 import {sha256Sync} from '../lib/share-merge/hash'
 import {runSlashCommand,type SlashCommandTarget} from '../lib/slash-menu/slash-command'
@@ -18,15 +18,47 @@ import {editorDelta} from '../lib/insights/observer'
 import {richBodySelection} from '../lib/rich-editor-focus'
 
 export interface FileStructuralPort {prepareStructural(command:StructuralCommand):StructuralPreparation;dispatch(tr:Transaction):boolean;probe(tr:Transaction):boolean}
-export interface FileControllerOptions {raw:string;authority:string;schema:Schema;ids:FileIds;plugins:Plugin[];recovery?:FileRecovery;onDelta?:(delta:ObserverDelta)=>void;policy?:FilePolicy}
+export interface FileControllerOptions {raw:string;authority:string;schema:Schema;ids:FileIds;plugins:Plugin[];recovery?:FileRecovery;onDelta?:(delta:ObserverDelta)=>void;policy?:FilePolicy;strictValidate?:boolean}
 class FileAdmissionFailure extends Error {}
 function fail(reason:string):never {throw new FileAdmissionFailure(reason)}
 const same=(a:unknown,b:unknown)=>JSON.stringify(a)===JSON.stringify(b)
+function sameBindings(a:readonly FileBinding[],b:readonly FileBinding[]):boolean {
+ if(a===b)return true
+ if(a.length!==b.length)return false
+ for(let i=0;i<a.length;i++)if(a[i].rootOrdinal!==b[i].rootOrdinal||a[i].id!==b[i].id)return false
+ return true
+}
+const sessionSha256=new WeakMap<SourceSession,string>()
+function getSessionSha256(session:SourceSession):string {
+ let h=sessionSha256.get(session)
+ if(h===undefined){h=sha256Sync(session.source);sessionSha256.set(session,h)}
+ return h
+}
+function lazyHistoryHash(lineage:string,length:number):string {
+ return sha256Sync(`lazy:${lineage}:${length}`)
+}
+function makeFileState(fields:Omit<FileState,'sourceHash'>,eagerHash?:string):FileState {
+ if(eagerHash!==undefined)sessionSha256.set(fields.session,eagerHash)
+ const obj={...fields} as Record<string,unknown>
+ Object.defineProperty(obj,'sourceHash',{
+  enumerable:true,
+  configurable:false,
+  get(){return getSessionSha256(fields.session)},
+ })
+ return Object.freeze(obj) as unknown as FileState
+}
+function isStrictValidationDefault():boolean {
+ try{
+  const env=(import.meta as unknown as {env?:{DEV?:boolean;MODE?:string}}).env
+  return Boolean(env?.DEV||env?.MODE==='test')
+ }catch{return false}
+}
 const standard=[ReplaceStep,ReplaceAroundStep,AddMarkStep,RemoveMarkStep,AddNodeMarkStep,RemoveNodeMarkStep,AttrStep].map(c=>c.prototype)
 const stepMethods=['apply','getMap','invert','map','merge','toJSON'] as const
 const stepExecutors=new Map([...standard,SourceHistoryStep.prototype,TableLayoutStep.prototype].map(proto=>[proto,stepMethods.map(method=>proto[method])]))
-// Seal execution objects as well as JSON: native history calls invert and keeps maps.
-// Array values (StepMap ranges, Mapping maps/mirror) are copied for comparison only.
+// Seal execution objects without JSON.stringify on the typing hot path: native
+// history calls invert and keeps maps, so descriptors, prototypes, arrays, and
+// step payload fields must all remain immutable between filterTransaction and apply.
 function sealExecutionObject(value:object):()=>boolean {
  const levels:{object:object;prototype:object|null;properties:{key:PropertyKey;descriptor:PropertyDescriptor;items?:unknown[]}[]}[]=[]
  for(let object:object|null=value;object&&object!==Object.prototype;object=Object.getPrototypeOf(object)){
@@ -41,15 +73,48 @@ function sealExecutionObject(value:object):()=>boolean {
    &&(!items||Array.isArray(now.value)&&now.value.length===items.length&&items.every((item,i)=>item===now.value[i]))
  }))
 }
+function sealStepPayload(step:Step):()=>boolean {
+ const proto=Object.getPrototypeOf(step)
+ if(proto===ReplaceStep.prototype){
+  const s=step as ReplaceStep&{structure:boolean},slice=s.slice,content=slice.content
+  const from=s.from,to=s.to,structure=s.structure,openStart=slice.openStart,openEnd=slice.openEnd,size=slice.size
+  return ()=>s.from===from&&s.to===to&&s.structure===structure&&s.slice===slice&&s.slice.openStart===openStart&&s.slice.openEnd===openEnd&&s.slice.size===size&&s.slice.content===content
+ }
+ if(proto===ReplaceAroundStep.prototype){
+  const s=step as ReplaceAroundStep&{structure:boolean},slice=s.slice,content=slice.content
+  const from=s.from,to=s.to,gapFrom=s.gapFrom,gapTo=s.gapTo,insert=s.insert,structure=s.structure,openStart=slice.openStart,openEnd=slice.openEnd,size=slice.size
+  return ()=>s.from===from&&s.to===to&&s.gapFrom===gapFrom&&s.gapTo===gapTo&&s.insert===insert&&s.structure===structure&&s.slice===slice&&s.slice.openStart===openStart&&s.slice.openEnd===openEnd&&s.slice.size===size&&s.slice.content===content
+ }
+ if(proto===AddMarkStep.prototype||proto===RemoveMarkStep.prototype){
+  const s=step as AddMarkStep,from=s.from,to=s.to,mark=s.mark
+  return ()=>s.from===from&&s.to===to&&s.mark===mark
+ }
+ if(proto===AddNodeMarkStep.prototype||proto===RemoveNodeMarkStep.prototype){
+  const s=step as AddNodeMarkStep,pos=s.pos,mark=s.mark
+  return ()=>s.pos===pos&&s.mark===mark
+ }
+ if(proto===AttrStep.prototype){
+  const s=step as AttrStep,pos=s.pos,attr=s.attr,value=s.value
+  return ()=>s.pos===pos&&s.attr===attr&&s.value===value
+ }
+ if(proto===SourceHistoryStep.prototype||proto===TableLayoutStep.prototype){
+  const s=step as SourceHistoryStep,deltas=s.deltas
+  return ()=>s.deltas===deltas&&Object.isFrozen(s)&&Object.isFrozen(deltas)
+ }
+ const json=JSON.stringify(step.toJSON())
+ return ()=>JSON.stringify(step.toJSON())===json
+}
 function sealChain(tr:Transaction):()=>boolean {
  for(const step of tr.steps){
   const methods=stepExecutors.get(Object.getPrototypeOf(step))
   if(!methods||stepMethods.some((method,i)=>step[method]!==methods[i]))fail('invalid-step-execution')
  }
  const before=tr.before,doc=tr.doc,steps=[...tr.steps],docs=[...tr.docs],mapping=tr.mapping
- const intact=[...steps,...mapping.maps,mapping].map(sealExecutionObject),json=JSON.stringify(steps.map(step=>step.toJSON()))
+ const intact=[...steps,...mapping.maps,mapping].map(sealExecutionObject)
+ const payloads=steps.map(sealStepPayload)
  return ()=>tr.before===before&&tr.doc===doc&&tr.mapping===mapping&&tr.steps.length===steps.length&&tr.docs.length===docs.length
-  &&steps.every((step,i)=>step===tr.steps[i])&&docs.every((node,i)=>node===tr.docs[i])&&intact.every(check=>check())&&json===JSON.stringify(tr.steps.map(step=>step.toJSON()))
+  &&steps.every((step,i)=>step===tr.steps[i])&&docs.every((node,i)=>node===tr.docs[i])
+  &&intact.every(check=>check())&&payloads.every(check=>check())
 }
 /**
  * The one boundary from Moraya's source patches to a SourceHistoryStep payload.
@@ -82,7 +147,8 @@ function middleReplace(before:Node,target:Node,tr:Transaction):void{
 export function createFileController(options:FileControllerOptions){
  const source=createSourceSession(options.raw,options.schema);if(!source.ok)throw Error(source.reason)
  const rows=restoreRecovery(source.session,options.recovery,options.ids.blockId);if(!rows.ok)throw Error(rows.reason)
- const initial:FileState=Object.freeze({session:source.session,bindings:rows.bindings,sourceHash:sha256Sync(options.raw),sourceLineage:options.ids.lineage(),layout:initialLayout(source.session.doc,options.ids.tableId),authority:options.authority,generation:0})
+ const strictValidate=options.strictValidate??isStrictValidationDefault()
+ const initial:FileState=makeFileState({session:source.session,bindings:rows.bindings,sourceLineage:options.ids.lineage(),layout:initialLayout(source.session.doc,options.ids.tableId),authority:options.authority,generation:0})
  const key=new PluginKey<FileState>('file'),historyKey=history().spec.key!
  if(options.plugins.filter(p=>p.spec.key===historyKey).length!==1)throw Error('file-requires-one-native-history')
  const projection=createFileProjection(),listeners=new Set<(snapshot:FileSnapshot)=>void>(),viewListeners=new Set<()=>void>()
@@ -96,11 +162,34 @@ export function createFileController(options:FileControllerOptions){
  const intents=new WeakMap<Transaction,Intent>(),prepared=new WeakMap<Transaction,Prepared>()
  const read=(state:EditorState)=>key.getState(state)??fail('missing-file-state')
  const writable=()=>!readOnly&&!composing
- const snapshot=():FileSnapshot=>{const s=read(current);return Object.freeze({raw:s.session.source,sourceRevision:s.session.revision,generation:s.generation,authority:s.authority,sourceLineage:s.sourceLineage,sourceHash:s.sourceHash,bindings:s.bindings})}
- function validateFinal(state:EditorState){const s=read(state);if(!state.doc.eq(projectBindings(s.session,s.bindings)))fail('invalid-final-projection');validateLayout(state.doc,s.layout)}
- function appendPayload(tr:Transaction,base:FileState,next:FileState,edits:readonly SourcePatch[]){
+ const snapshot=():FileSnapshot=>{
+  const s=read(current),session=s.session
+  const snap:Record<string,unknown>={raw:session.source,sourceRevision:session.revision,generation:s.generation,authority:s.authority,sourceLineage:s.sourceLineage,bindings:s.bindings}
+  Object.defineProperty(snap,'sourceHash',{enumerable:true,configurable:false,get(){return getSessionSha256(session)}})
+  return Object.freeze(snap) as unknown as FileSnapshot
+ }
+ function validateFinal(state:EditorState,transactions:readonly Transaction[]){
+  const s=read(state)
+  if(strictValidate){
+   if(!state.doc.eq(projectBindings(s.session,s.bindings)))fail('invalid-final-projection')
+   validateLayout(state.doc,s.layout)
+   return
+  }
+  if(!projection.isVerified(state.doc,s.session,s.bindings)){
+   if(!state.doc.eq(projectBindings(s.session,s.bindings)))fail('invalid-final-projection')
+   projection.markVerified(state.doc,s.session,s.bindings)
+  }
+  if(s.layout.size>0||transactions.some(t=>t.steps.length>0&&txMayTouchTable(t))){
+   validateLayout(state.doc,s.layout)
+  }
+ }
+ function appendPayload(tr:Transaction,base:FileState,next:FileState,edits:readonly SourcePatch[],eagerSha256=false){
   if(next.session.source!==base.session.source){
-   tr.step(new SourceHistoryStep([{beforeLineage:base.sourceLineage,afterLineage:next.sourceLineage,beforeHash:base.sourceHash,afterHash:next.sourceHash,edits:sourceHistoryEdits(edits),...(!same(base.bindings,next.bindings)?{bindings:{before:{sourceHash:base.sourceHash,roots:base.bindings},after:{sourceHash:next.sourceHash,roots:next.bindings}}}:{})}]))
+   const bindingsChanged=!sameBindings(base.bindings,next.bindings)
+   const useRealHash=eagerSha256||bindingsChanged
+   const beforeHash=useRealHash?getSessionSha256(base.session):lazyHistoryHash(base.sourceLineage,base.session.source.length)
+   const afterHash=useRealHash?getSessionSha256(next.session):lazyHistoryHash(next.sourceLineage,next.session.source.length)
+   tr.step(new SourceHistoryStep([{beforeLineage:base.sourceLineage,afterLineage:next.sourceLineage,beforeHash,afterHash,edits:sourceHistoryEdits(edits),...(bindingsChanged?{bindings:{before:{sourceHash:beforeHash,roots:base.bindings},after:{sourceHash:afterHash,roots:next.bindings}}}:{})}]))
   }
   const deltas=layoutDeltas(base.layout,next.layout);if(deltas.length)tr.step(new TableLayoutStep(deltas))
  }
@@ -127,9 +216,10 @@ export function createFileController(options:FileControllerOptions){
     ||!unchanged)fail('unsupported-block-insert')
   }
   const result=nextBindings(base,update.session,update.file.correspondence,options.ids.blockId);if(!result.ok)fail(result.reason)
-  const next:FileState=Object.freeze({...base,session:update.session,bindings:result.bindings,sourceHash:sha256Sync(update.session.source),sourceLineage:options.ids.lineage(),layout:sourceLayout(base,update.session,update.file.correspondence,options.ids.tableId),generation:base.generation+1})
+  const next:FileState=makeFileState({session:update.session,bindings:result.bindings,sourceLineage:options.ids.lineage(),layout:sourceLayout(base,update.session,update.file.correspondence,options.ids.tableId),authority:base.authority,generation:base.generation+1},getSessionSha256(update.session))
   middleReplace(current.doc,projectBindings(next.session,next.bindings),tr)
-  appendPayload(tr,base,next,update.edits);register(tr,kind,base,next)
+  projection.markVerified(tr.doc,next.session,next.bindings)
+  appendPayload(tr,base,next,update.edits,true);register(tr,kind,base,next)
   return {tr,changed:true}
  }
  function prepareHistory(tr:Transaction):boolean{
@@ -146,28 +236,35 @@ export function createFileController(options:FileControllerOptions){
     if(!step.apply(before).doc?.eq(after))fail('invalid-history-chain')
     if(proto===SourceHistoryStep.prototype){
      for(const delta of (step as SourceHistoryStep).deltas){
-      if(delta.beforeLineage!==next.sourceLineage||delta.beforeHash!==next.sourceHash)fail('stale-history-source')
-      const update=prepareFileSourceEdits(next.session,{expectedRevision:next.session.revision,edits:delta.edits});if(!update.ok||sha256Sync(update.session.source)!==delta.afterHash)fail('invalid-history-source')
+      if(delta.beforeLineage!==next.sourceLineage)fail('stale-history-source')
+      const beforeMatchesLazy=!delta.bindings&&delta.beforeHash===lazyHistoryHash(next.sourceLineage,next.session.source.length)
+      if(!beforeMatchesLazy&&delta.beforeHash!==getSessionSha256(next.session))fail('stale-history-source')
+      const update=prepareFileSourceEdits(next.session,{expectedRevision:next.session.revision,edits:delta.edits})
+      if(!update.ok)fail('invalid-history-source')
+      const afterMatchesLazy=!delta.bindings&&delta.afterHash===lazyHistoryHash(delta.afterLineage,update.session.source.length)
+      const afterRealHash=afterMatchesLazy?undefined:getSessionSha256(update.session)
+      if(!afterMatchesLazy&&afterRealHash!==delta.afterHash)fail('invalid-history-source')
       const restored=delta.bindings?restoreBindings(next,update.session,delta.bindings):validateBindings(update.session,next.bindings).ok?{ok:true as const,bindings:next.bindings}:{ok:false as const,reason:'invalid-history-bindings'}
       if(!restored.ok)fail(restored.reason)
       if(!delta.bindings&&update.file.correspondence.some(c=>c.kind!=='untouched'&&c.kind!=='retained'))fail('missing-history-bindings')
-      next={...next,session:update.session,bindings:restored.bindings,sourceHash:delta.afterHash,sourceLineage:delta.afterLineage};rawPayload=true
+      next=makeFileState({session:update.session,bindings:restored.bindings,sourceLineage:delta.afterLineage,layout:next.layout,authority:next.authority,generation:next.generation},afterRealHash);rawPayload=true
      }
     }else if(proto===TableLayoutStep.prototype){
      const layout=new Map(next.layout)
      for(const delta of (step as TableLayoutStep).deltas){if(!sameTableImage(layout.get(delta.id),delta.before))fail('stale-history-layout');if(delta.after)layout.set(delta.id,delta.after);else layout.delete(delta.id)}
-     next={...next,layout};layoutPayload=true
+     next=makeFileState({session:next.session,bindings:next.bindings,sourceLineage:next.sourceLineage,layout,authority:next.authority,generation:next.generation});layoutPayload=true
     }else if(!standard.includes(proto))fail('unsupported-history-step')
    }
    if(!rawPayload&&neutralize(tr.doc).eq(next.session.doc)){
     const bindings=next.session.roots.map(root=>({rootOrdinal:root.id,id:tr.doc.child(root.childFrom).attrs.cdrBlockId as string}))
     const oldIds=new Set(next.bindings.map(row=>row.id))
     if(!validateBindings(next.session,bindings).ok||bindings.some(row=>!oldIds.has(row.id))||!tr.doc.eq(projectBindings(next.session,bindings)))fail('invalid-history-identities')
-    next={...next,bindings:Object.freeze(bindings.map(row=>Object.freeze(row)))}
+    next=makeFileState({session:next.session,bindings:Object.freeze(bindings.map(row=>Object.freeze(row))),sourceLineage:next.sourceLineage,layout:next.layout,authority:next.authority,generation:next.generation})
    }else if(!rawPayload&&!layoutPayload)fail('missing-history-payload')
    if(!tr.doc.eq(projectBindings(next.session,next.bindings)))fail('missing-history-payload')
    validateLayout(tr.doc,next.layout)
-   next=Object.freeze({...next,generation:base.generation+1});register(tr,'history',base,next);return true
+   projection.markVerified(tr.doc,next.session,next.bindings)
+   next=makeFileState({session:next.session,bindings:next.bindings,sourceLineage:next.sourceLineage,layout:next.layout,authority:next.authority,generation:base.generation+1});register(tr,'history',base,next);return true
   }catch(error){lastError=error;return false}
  }
  function prepareActual(tr:Transaction,state:EditorState):Prepared{
@@ -217,8 +314,8 @@ export function createFileController(options:FileControllerOptions){
      result.bindings=Object.freeze(result.bindings.map(row=>Object.freeze({...row,id:inherited.get(row.rootOrdinal)!})))
      if(!validateBindings(update.session,result.bindings).ok)fail('invalid-move-bindings')
     }
-    const identity=projection.appendBindings(tr,update.session,result.bindings);if(!identity.ok)fail(identity.reason)
-    next=Object.freeze({...base,session:update.session,bindings:result.bindings,sourceHash:sha256Sync(update.session.source),sourceLineage:update.session.source===base.session.source?base.sourceLineage:options.ids.lineage(),layout:richLayout(base,tr,options.ids.tableId,hint),generation:base.generation+1})
+    const identity=projection.appendBindings(tr,update.session,result.bindings,base);if(!identity.ok)fail(identity.reason)
+    next=makeFileState({session:update.session,bindings:result.bindings,sourceLineage:update.session.source===base.session.source?base.sourceLineage:options.ids.lineage(),layout:richLayout(base,tr,options.ids.tableId,hint),authority:base.authority,generation:base.generation+1})
     if(move){
      const layout=new Map(next.layout)
      for(const [id,old] of base.layout)if(old.position>=move.from&&old.position<move.to){
@@ -226,7 +323,7 @@ export function createFileController(options:FileControllerOptions){
       for(const [created,t] of layout)if(t.position===position)layout.delete(created)
       layout.set(id,Object.freeze({...old,position}))
      }
-     next=Object.freeze({...next,layout})
+     next=makeFileState({session:next.session,bindings:next.bindings,sourceLineage:next.sourceLineage,layout,authority:next.authority,generation:next.generation})
     }
     appendPayload(tr,base,next,update.edits.map(e=>({...e,removed:base.session.source.slice(e.from,e.to)})))
    }
@@ -248,14 +345,14 @@ export function createFileController(options:FileControllerOptions){
    const result=base.applyTransaction(tr)
    if(frame.failed||!result.transactions.length)return false
    const applied=new Set(result.transactions);for(const t of frame.prepared)if(t.steps.length&&!applied.has(t))return false
-   validateFinal(result.state)
+   validateFinal(result.state,result.transactions)
    const before=read(base),after=read(result.state)
    if(options.policy&&!options.policy.acceptRawChange(before.session.source,after.session.source))return false
    if(!execute)return true
    current=result.state
    try{attached?.updateState(current)}catch(error){lastError=error}
    for(const listener of viewListeners)try{listener()}catch(error){lastError=error}
-   if(before.sourceHash!==after.sourceHash||before.session.source!==after.session.source){
+   if(before.session.source!==after.session.source){
     const value=snapshot(),subscribers=[...listeners],delta=editorDelta(result.transactions,base.doc,current.doc)
     queueMicrotask(()=>{
      for(const listener of subscribers)if(listeners.has(listener))try{listener(value)}catch(error){lastError=error}
@@ -267,6 +364,7 @@ export function createFileController(options:FileControllerOptions){
  }
  const historyCommands=createFileHistory({get state(){return current},get view(){return attached},prepareHistory,admit,writable})
  const doc=projectBindings(initial.session,initial.bindings),selection=richBodySelection(doc)
+ projection.markVerified(doc,initial.session,initial.bindings)
  current=EditorState.create({doc,...(selection?{selection}:{}),plugins:[first,historyCommands.plugin,...options.plugins]})
  function replaceSource(input:{expectedGeneration:number;value:string},kind:'source'|'restore'='source'):FileResult{
   if(input.expectedGeneration!==read(current).generation)return {ok:false,reason:'stale-source'}
@@ -336,7 +434,8 @@ export function createFileController(options:FileControllerOptions){
    const base=read(current),old=base.layout.get(input.tableId)
    if(!writable()||!old||input.generation!==base.generation||!same(old.widths,input.beforeWidths)||same(old.widths,input.afterWidths)||input.afterWidths.length!==old.columns||input.afterWidths.some(w=>w!==null&&(!Number.isFinite(w)||w<25)))return false
    const layout=new Map(base.layout);layout.set(input.tableId,Object.freeze({...old,widths:Object.freeze([...input.afterWidths])}))
-   const next=Object.freeze({...base,layout,generation:base.generation+1}),tr=closeHistory(current.tr)
+   const next=makeFileState({session:base.session,bindings:base.bindings,sourceLineage:base.sourceLineage,layout,authority:base.authority,generation:base.generation+1}),tr=closeHistory(current.tr)
+   projection.markVerified(tr.doc,next.session,next.bindings)
    appendPayload(tr,base,next,[]);register(tr,'layout',base,next)
    if(!admit(tr,true))return false
    admit(closeHistory(current.tr),true);return true

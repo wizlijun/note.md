@@ -27,7 +27,7 @@ function ownership(session:SourceSession):(number|null)[] {
  for(let i=0;i<owners.length;i++)if(owners[i]===undefined)fail()
  return owners as (number|null)[]
 }
-function checked(session:SourceSession,rows:readonly FileBinding[]):(number|null)[] {
+export function checkedBindings(session:SourceSession,rows:readonly FileBinding[]):(number|null)[] {
  if(!Array.isArray(rows)||rows.length!==session.roots.length)fail()
  const ids=new Set<string>()
  for(let i=0;i<rows.length;i++){
@@ -37,6 +37,7 @@ function checked(session:SourceSession,rows:readonly FileBinding[]):(number|null
  }
  return ownership(session)
 }
+const checked=checkedBindings
 const freezeRows=(rows:readonly FileBinding[]):readonly FileBinding[]=>Object.freeze(rows.map(r=>Object.freeze({rootOrdinal:r.rootOrdinal,id:r.id})))
 export function validateBindings(session:SourceSession,rows:readonly FileBinding[]):{ok:true}|FileFailure {
  try{checked(session,rows);return {ok:true}}catch{return {ok:false,reason:'invalid-file-bindings'}}
@@ -62,6 +63,7 @@ export function nextBindings(base:Pick<FileState,'session'|'bindings'>,next:Sour
  try{
   checked(base.session,base.bindings);ownership(next)
   const before=new Set<number>(),after=new Set<number>(),used=new Set(base.bindings.map(r=>r.id)),rows:FileBinding[]=new Array(next.roots.length)
+  let unchanged=next.roots.length===base.bindings.length&&Object.isFrozen(base.bindings)
   const fresh=()=>{const id=idFactory();if(typeof id!=='string'||!id||used.has(id))fail();used.add(id);return id}
   const ordinals=(values:readonly number[],count:number,seen:Set<number>)=>{
    if(!Array.isArray(values))fail();let previous=-1
@@ -79,9 +81,17 @@ export function nextBindings(base:Pick<FileState,'session'|'bindings'>,next:Sour
    else if(kind==='deleted'){if(!b.length||a.length)fail()}
    else if(kind==='repartition'){if(!b.length||!a.length)fail()}
    else fail()
-   a.forEach((rootOrdinal,i)=>{rows[rootOrdinal]={rootOrdinal,id:(kind==='untouched'||kind==='retained'||kind==='join'||kind==='split'&&i===0)?base.bindings[b[0]].id:fresh()}})
+   a.forEach((rootOrdinal,i)=>{
+    const id=(kind==='untouched'||kind==='retained'||kind==='join'||kind==='split'&&i===0)?base.bindings[b[0]].id:fresh()
+    if(unchanged){
+     const prev=base.bindings[rootOrdinal]
+     if(!prev||prev.rootOrdinal!==rootOrdinal||prev.id!==id||!Object.isFrozen(prev))unchanged=false
+    }
+    rows[rootOrdinal]={rootOrdinal,id}
+   })
   }
   if(before.size!==base.session.roots.length||after.size!==next.roots.length)fail()
+  if(unchanged)return {ok:true,bindings:base.bindings}
   checked(next,rows);return {ok:true,bindings:freezeRows(rows)}
  }catch{return {ok:false,reason:'invalid-file-correspondence'}}
 }

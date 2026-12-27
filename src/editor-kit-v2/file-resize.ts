@@ -19,7 +19,7 @@ export function createFileResize(controller:()=>FileController,richInput?:{compo
  const plugin=new Plugin({
   props:{
    decorations(state){
-    if(!writable())return null
+    if(!writable()||controller().readLayout().size===0)return DecorationSet.empty
     const widgets:Decoration[]=[]
     state.doc.descendants((node,pos)=>{
      if(node.type.name!=='table'||!controller().readTable(pos))return true
