@@ -1,0 +1,110 @@
+{
+  "schema": 1,
+  "timestamp": "2026-12-27T18:08:11.325Z",
+  "git": {
+    "branch": "perf/winc-p0",
+    "commit": "352c598b",
+    "moraya_core_commit": "b7f42c0"
+  },
+  "host": {
+    "platform": "darwin",
+    "arch": "arm64",
+    "cpus": 12,
+    "model": "Apple M4 Pro",
+    "hostname": "MacBook-M4-Pro.local"
+  },
+  "binary": {
+    "notemd_bytes": 21410000,
+    "notemd_mb": 20.418
+  },
+  "rust": {
+    "searchidx": {
+      "build_ms": 654.16,
+      "corpus_files": 1200,
+      "indexed_files": 1200,
+      "query_mean_ms": 5.013,
+      "query_p50_ms": 4.123,
+      "query_p95_ms": 16.616,
+      "query_samples": 120,
+      "query_total_hits": 3000
+    },
+    "themes_bootstrap": {
+      "cold_ms": 2.7,
+      "theme_count": 6,
+      "warm_p50_ms": 0.14,
+      "warm_p95_ms": 0.17
+    }
+  },
+  "frontend": {
+    "typing_10kb": {
+      "doc_bytes": 12513,
+      "samples": 50,
+      "p50_ms": 15.141,
+      "p95_ms": 18.251,
+      "mean_ms": 15.916,
+      "max_ms": 36.398
+    },
+    "typing_100kb": {
+      "doc_bytes": 122115,
+      "samples": 30,
+      "p50_ms": 159.689,
+      "p95_ms": 184.523,
+      "mean_ms": 169.296,
+      "max_ms": 423.852
+    },
+    "source_highlight_5000_plain": {
+      "lines": 5000,
+      "samples": 25,
+      "p50_ms": 1.308,
+      "p95_ms": 1.853,
+      "mean_ms": 1.428,
+      "max_ms": 2.364
+    },
+    "source_highlight_5000_hits": {
+      "lines": 5000,
+      "hit_count": 328,
+      "samples": 25,
+      "p50_ms": 1.505,
+      "p95_ms": 1.774,
+      "mean_ms": 1.544,
+      "max_ms": 1.813
+    },
+    "doc_cache_50kb_cold": {
+      "samples": 5,
+      "p50_ms": 25.537,
+      "p95_ms": 28.785,
+      "mean_ms": 25.538,
+      "max_ms": 28.785
+    },
+    "doc_cache_50kb_warm": {
+      "samples": 10,
+      "p50_ms": 16.273,
+      "p95_ms": 17.264,
+      "mean_ms": 15.869,
+      "max_ms": 17.264
+    },
+    "mermaid_15_diagrams": {
+      "total_diagrams": 15,
+      "visible_diagrams": 2,
+      "mount_render_calls": 2,
+      "mount_settled_ms": 608.94,
+      "theme_switch_render_calls": 2,
+      "theme_switch_settled_ms": 601.5,
+      "reopen_render_calls": 0,
+      "reopen_settled_ms": 468.92
+    }
+  },
+  "macos": {
+    "cli_version_median_ms": 10.41,
+    "cli_version_samples_ms": [
+      230.39,
+      14.26,
+      10.41,
+      9.08,
+      8.32
+    ],
+    "single_instance_active": true,
+    "live_notemd_rss_mb": 216.77,
+    "live_notemd_phys_footprint_mb": 326
+  }
+}

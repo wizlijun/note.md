@@ -201,6 +201,8 @@ describe('P0-5 frontend performance baseline', () => {
       updateMermaidTheme() {},
     }
 
+    const sharedMermaidLoader = async () => mockMermaidApi
+
     try {
       const mermaidMd = makeMermaidDoc(15)
       const host = document.createElement('div')
@@ -212,7 +214,7 @@ describe('P0-5 frontend performance baseline', () => {
         mediaResolver: sharedResolver,
         enableMath: false,
         enableMermaid: true,
-        mermaidLoader: async () => mockMermaidApi,
+        mermaidLoader: sharedMermaidLoader,
       })
       // Wait for rAF + 150ms debounce + queued renders to settle
       await new Promise(resolve => setTimeout(resolve, 600))
@@ -241,7 +243,7 @@ describe('P0-5 frontend performance baseline', () => {
         mediaResolver: sharedResolver,
         enableMath: false,
         enableMermaid: true,
-        mermaidLoader: async () => mockMermaidApi,
+        mermaidLoader: sharedMermaidLoader,
       })
       await new Promise(resolve => setTimeout(resolve, 450))
       const reopenCalls = renderCalls
