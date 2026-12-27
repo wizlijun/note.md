@@ -6,6 +6,8 @@
 
 ## 未发布
 
+## v6.1227.1 — 2026-12-27
+
 - 按各桌面系统规范对齐系统快捷键与原生菜单：macOS 恢复系统原生 `Cmd+H` 隐藏应用（与 `Cmd+Option+H` 隐藏其他、`Cmd+M` 最小化、`Cmd+Q` 退出保持一致，「查找和替换」快捷键设为 `Cmd+Option+F`）；Windows 与 Linux 移除 macOS 专属应用菜单与隐藏项，将「偏好设置」（`Ctrl+,`）与退出项（Windows `Alt+F4`、Linux `Ctrl+Q`）移至「文件」菜单底部、「关于」移至「帮助」菜单，「查找和替换」使用 `Ctrl+H`、全屏使用 `F11`；富文本与源码模式的文字高亮快捷键统一调整为 `Cmd+Shift+H`（macOS）／`Ctrl+Shift+H`（Windows／Linux）。
 - 新增独立 Chromium Manifest V3 浏览器渲染扩展（`browser-extension/`），支持在 Chrome / Edge / Arc / Brave 中直接按 note.md 的主题与个人排版偏好渲染远程原始 `.md` 页面、本地 `file:///*.md` 文件（可选变动自动刷新）以及任意网页选中的 Markdown 右键预览，内置 `Default` / `Effie` / 暖纸主题、KaTeX 公式、Pele 离线 Mermaid 图表、Frontmatter 折叠、CriticMarkup 批注、TOC 目录大纲与兼容 Typora `#write` 的自定义 CSS。
 
