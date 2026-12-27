@@ -6,6 +6,8 @@
 
 ## 未发布
 
+- 恢复 macOS 双架构（Intel `x86_64` 与 Apple Silicon `aarch64`）同步发布并完成宿主全功能严格对齐，Intel Mac 现已同步获得全部桌面核心功能、三端系统快捷键与原生菜单、新版排版样式、HTML 项目直出分享以及自动更新支持（Apple Silicon 设备若经 Rosetta 2 运行 Intel 版本仍会在更新时自动迁移至原生 Apple Silicon 版本）。说明：配套输入法 `Fcitx5 for Sumi` 与插件市场中的 `notemd.sumi` 插件在 macOS 端目前仍仅支持 Apple Silicon。
+
 ## v6.1227.1 — 2026-12-27
 
 - 按各桌面系统规范对齐系统快捷键与原生菜单：macOS 恢复系统原生 `Cmd+H` 隐藏应用（与 `Cmd+Option+H` 隐藏其他、`Cmd+M` 最小化、`Cmd+Q` 退出保持一致，「查找和替换」快捷键设为 `Cmd+Option+F`）；Windows 与 Linux 移除 macOS 专属应用菜单与隐藏项，将「偏好设置」（`Ctrl+,`）与退出项（Windows `Alt+F4`、Linux `Ctrl+Q`）移至「文件」菜单底部、「关于」移至「帮助」菜单，「查找和替换」使用 `Ctrl+H`、全屏使用 `F11`；富文本与源码模式的文字高亮快捷键统一调整为 `Cmd+Shift+H`（macOS）／`Ctrl+Shift+H`（Windows／Linux）。

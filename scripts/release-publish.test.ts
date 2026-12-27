@@ -40,6 +40,13 @@ function fixture() {
   return { tag, approvedCompanion: approvedCompanion(), draft: true, url: `https://github.com/wizlijun/note.md/releases/tag/${tag}`, assets, latest, contents }
 }
 
+function macFixture() {
+  const input = fixture()
+  input.assets = input.assets.filter(a => a.name.includes('aarch64') || a.name.includes('x86_64') || a.name === 'latest.json' || a.name === 'fcitx5-companion.json' || a.name === companionFilename)
+  delete input.latest.platforms['windows-x86_64']
+  return input
+}
+
 function armFixture() {
   const input = fixture()
   input.assets = input.assets.filter(a => a.name.includes('aarch64') || a.name === 'latest.json' || a.name === 'fcitx5-companion.json' || a.name === companionFilename)
@@ -87,6 +94,72 @@ describe('explicit Linux-only publication', () => {
   it('rejects an already published release', () => {
     expect(() => validateRelease({ ...linuxFixture(), draft: false, linuxOnly: true })).toThrow()
   })
+})
+
+describe('explicit dual-architecture macOS-only publication', () => {
+  it('requires the explicit mode and accepts only its complete 9-asset set', () => {
+    expect(() => validateRelease(macFixture())).toThrow()
+    expect(() => validateRelease({ ...macFixture(), macOnly: true })).not.toThrow()
+    expect(() => validateRelease({ ...fixture(), macOnly: true })).toThrow()
+    expect(() => validateRelease({ ...armFixture(), macOnly: true })).toThrow()
+    expect(() => validateRelease({ ...macFixture(), macArm64Only: true })).toThrow()
+  })
+  for (const { name } of macFixture().assets) {
+    it(`still requires ${name}`, () => {
+      const input = macFixture(); input.assets = input.assets.filter(a => a.name !== name)
+      expect(() => validateRelease({ ...input, macOnly: true })).toThrow()
+    })
+  }
+  it.each([{ without: 'windows' }, { without: 'linux' }, { macArm64Only: true }, { linuxOnly: true }, { linuxAmd64Only: true }])('rejects incompatible mode %j', other => {
+    expect(() => validateRelease({ ...macFixture(), macOnly: true, ...other })).toThrow()
+  })
+  it.each(['windows-x86_64', 'windows-aarch64', 'windows-i686', 'linux-aarch64'])('rejects omitted platform %s even with an old valid URL', platform => {
+    const input = macFixture()
+    input.latest.platforms[platform] = { url: base.replace(tag, 'v6.1014.1') + 'old.tar.gz', signature: 'old-signature' }
+    expect(() => validateRelease({ ...input, macOnly: true })).toThrow()
+  })
+  it.each(['darwin-aarch64', 'darwin-x86_64'])('still rejects %s updater URL and signature drift', platform => {
+    for (const kind of ['old-tag', 'signature']) {
+      const input = macFixture(), entry = input.latest.platforms[platform]
+      if (kind === 'old-tag') entry.url = entry.url.replace(tag, 'v6.1014.1')
+      else entry.signature = 'stale'
+      expect(() => validateRelease({ ...input, macOnly: true })).toThrow()
+    }
+  })
+  it.each([false, true])('publishes validated dual-arch macOS draft via --confirm, prerelease=%s', prerelease => {
+    const input = macFixture(); input.url = `https://github.com/wizlijun/note.md/releases/tag/${draftSlug}`
+    input.assets.forEach(asset => { asset.url = draftBase + asset.name })
+    const h = harness(input, prerelease)
+    const result = h.run([tag, '--mac-only', '--confirm', `${tag} mac-only`])
+    expect(result.status, result.stdout + result.stderr).toBe(0)
+    const issued = calls(h.log)
+    expect(issued.filter(c => c.includes('edit'))).toEqual([['-R', 'wizlijun/note.md', 'release', 'edit', tag, '--draft=false', prerelease ? '--latest=false' : '--latest']])
+    expect(issued.filter(c => c.includes('download')).map(c => c[c.indexOf('--pattern') + 1])).toEqual([
+      'latest.json', 'note.md-aarch64.app.tar.gz.sig', 'note.md-x86_64.app.tar.gz.sig', 'fcitx5-companion.json', companionFilename,
+    ])
+  })
+  it.each(['yes', `${tag} mac-arm64-only`, `${tag} without windows`, 'v6.1014.1 mac-only'])('rejects nonmatching --confirm %s before any gh call', answer => {
+    const h = harness(macFixture()), result = h.run([tag, '--mac-only', '--confirm', answer])
+    expect(result.status).not.toBe(0)
+    expect(calls(h.log)).toEqual([])
+  })
+  it.each([['--mac-only'], ['--mac-only', '--mac-arm64-only'], ['--mac-only', '--without', 'windows'], ['--mac-only', '--linux-only']])('rejects noninteractive or combined arguments %j', (...args) => {
+    const h = harness(macFixture()), result = h.run([tag, ...args])
+    expect(result.status).not.toBe(0)
+    expect(calls(h.log)).toEqual([])
+  })
+  it.each(['identity', 'published', 'draft-url'])('rechecks dual-arch macOS draft %s immediately before publication', change => {
+    const input = macFixture(); input.url = `https://github.com/wizlijun/note.md/releases/tag/${draftSlug}`
+    const h = harness(input, false, change), result = h.run([tag, '--mac-only', '--confirm', `${tag} mac-only`])
+    expect(result.status).not.toBe(0)
+    expect(calls(h.log).some(c => c.includes('edit'))).toBe(false)
+  })
+  it('requires exact interactive confirmation when TTY is used', () => {
+    const h = harness(macFixture())
+    const result = runInteractive(h, ['--mac-only'], `${tag} mac-only`)
+    expect(result.status, result.stdout + result.stderr).toBe(0)
+    expect(calls(h.log).some(c => c.includes('edit'))).toBe(true)
+  }, 20_000)
 })
 
 describe('explicit Apple Silicon-only publication', () => {
@@ -485,9 +558,9 @@ describe('explicit Linux-amd64-only publication', () => {
 
 describe('approved Fcitx5 companion boundary', () => {
   it('requires both companion assets for all Mac release modes', () => {
-    for (const source of [fixture(), armFixture()]) {
+    for (const [source, opts] of [[fixture(), {}], [macFixture(), { macOnly: true }], [armFixture(), { macArm64Only: true }]] as const) {
       for (const name of ['fcitx5-companion.json', companionFilename]) {
-        const input = { ...source, assets: source.assets.filter(a => a.name !== name), macArm64Only: source.latest.platforms['darwin-x86_64'] === undefined }
+        const input = { ...source, assets: source.assets.filter(a => a.name !== name), ...opts }
         expect(() => validateRelease(input)).toThrow()
       }
     }

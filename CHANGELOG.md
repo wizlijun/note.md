@@ -7,6 +7,8 @@ For the full commit history, see the git log.
 
 ## Unreleased
 
+- Restored dual-architecture macOS releases with strict feature parity between Intel (`x86_64`) and Apple Silicon (`aarch64`), bringing Intel Macs up to date with all desktop features, OS-native shortcuts/menus, typography updates, HTML project sharing, and auto-updates (including automatic Rosetta 2 self-healing migration to Apple Silicon when running the Intel build on Apple Silicon). Note: the companion `Fcitx5 for Sumi` input method installer and the `notemd.sumi` plugin market package remain Apple Silicon-only on macOS for now.
+
 ## v6.1227.1 — 2026-12-27
 
 - Aligned desktop system shortcuts and native menus with each OS's conventions: on macOS, `Cmd+H` now uses the native Hide note.md system action (alongside `Cmd+Option+H` Hide Others, `Cmd+M` Minimize, `Cmd+Q` Quit, and `Cmd+Option+F` Find and Replace); on Windows and Linux, the macOS App menu and Hide items are omitted, `Preferences…` (`Ctrl+,`) and `Exit`/`Quit` (`Alt+F4` on Windows, `Ctrl+Q` on Linux) move to the File menu, `About` moves to Help, `Ctrl+H` opens Find and Replace, and `F11` toggles Full Screen. Text highlight moves to `Cmd+Shift+H` (macOS) / `Ctrl+Shift+H` (Windows & Linux) in both Rich and Source modes.

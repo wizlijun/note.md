@@ -60,13 +60,15 @@ function validateLinuxPackages(version, requireCurrentAsset, architectures = ['a
  * and sha256/bytes (packages). This validates evidence; it does not cryptographically verify
  * updater payloads or replace the existing signed macOS/Windows build gates.
  */
-export function validateRelease({ tag, draft, assets, latest, without, macArm64Only = false, linuxOnly = false, linuxAmd64Only = false, approvedCompanion }) {
+export function validateRelease({ tag, draft, assets, latest, without, macOnly = false, macArm64Only = false, linuxOnly = false, linuxAmd64Only = false, approvedCompanion }) {
   const version = versionOf(tag)
   if (draft !== true) fail('release must be an existing draft')
   if (without !== undefined && !['windows', 'linux'].includes(without)) fail('invalid omitted platform')
-  if (typeof macArm64Only !== 'boolean' || (macArm64Only && without !== undefined)) fail('invalid Apple Silicon-only mode')
-  if (typeof linuxOnly !== 'boolean' || (linuxOnly && (macArm64Only || without !== undefined))) fail('invalid or incompatible Linux-only mode')
-  if (typeof linuxAmd64Only !== 'boolean' || (linuxAmd64Only && (linuxOnly || macArm64Only || without !== undefined))) fail('invalid or incompatible Linux-amd64-only mode')
+  if (typeof macOnly !== 'boolean' || (macOnly && without !== undefined)) fail('invalid macOS-only mode')
+  if (typeof macArm64Only !== 'boolean' || (macArm64Only && (macOnly || without !== undefined))) fail('invalid Apple Silicon-only mode')
+  if (typeof linuxOnly !== 'boolean' || (linuxOnly && (macOnly || macArm64Only || without !== undefined))) fail('invalid or incompatible Linux-only mode')
+  if (typeof linuxAmd64Only !== 'boolean' || (linuxAmd64Only && (linuxOnly || macOnly || macArm64Only || without !== undefined))) fail('invalid or incompatible Linux-amd64-only mode')
+  const macOnlyRelease = macOnly || macArm64Only
   const linuxRelease = linuxOnly || linuxAmd64Only
   const linuxArchitectures = linuxAmd64Only ? ['amd64'] : ['amd64', 'arm64']
   if (!Array.isArray(assets)) fail('missing release assets')
@@ -106,16 +108,22 @@ export function validateRelease({ tag, draft, assets, latest, without, macArm64O
     'darwin-aarch64': 'note.md-aarch64.app.tar.gz',
   }
   if (!macArm64Only) expected['darwin-x86_64'] = 'note.md-x86_64.app.tar.gz'
-  if (!macArm64Only && without !== 'windows') expected['windows-x86_64'] = `note.md_${version}_x64-setup.exe`
-  if (macArm64Only) {
-    const allowed = new Set(['latest.json', `note.md-${version}-aarch64.dmg`, 'note.md-aarch64.app.tar.gz', 'note.md-aarch64.app.tar.gz.sig', companionManifest, companion.filename])
-    for (const name of byName.keys()) if (!allowed.has(name)) fail(`unexpected Apple Silicon-only asset: ${name}`)
+  if (!macOnlyRelease && without !== 'windows') expected['windows-x86_64'] = `note.md_${version}_x64-setup.exe`
+  if (macOnlyRelease) {
+    const allowed = new Set([
+      'latest.json',
+      ...macArchitectures.flatMap(arch => [`note.md-${version}-${arch}.dmg`, `note.md-${arch}.app.tar.gz`, `note.md-${arch}.app.tar.gz.sig`]),
+      companionManifest,
+      companion.filename,
+    ])
+    const label = macArm64Only ? 'Apple Silicon-only' : 'macOS-only'
+    for (const name of byName.keys()) if (!allowed.has(name)) fail(`unexpected ${label} asset: ${name}`)
   }
   for (const key of Object.keys(latest.platforms)) {
     if (key.startsWith('linux-')) fail('Linux package-manager builds must never appear in latest.json')
     if (key.startsWith('windows-') && without === 'windows') fail('stale updater reference to omitted Windows assets')
-    if (!macArm64Only && key === 'windows-aarch64') expected[key] = `note.md_${version}_arm64-setup.exe`
-    if (!macArm64Only && key === 'windows-i686') expected[key] = `note.md_${version}_x86-setup.exe`
+    if (!macOnlyRelease && key === 'windows-aarch64') expected[key] = `note.md_${version}_arm64-setup.exe`
+    if (!macOnlyRelease && key === 'windows-i686') expected[key] = `note.md_${version}_x86-setup.exe`
     if (!Object.hasOwn(expected, key)) fail(`unsupported updater platform: ${key}`)
   }
   for (const [platform, name] of Object.entries(expected)) {
@@ -125,7 +133,7 @@ export function validateRelease({ tag, draft, assets, latest, without, macArm64O
     if (typeof entry.signature !== 'string' || !entry.signature.trim() ||
         typeof signature.content !== 'string' || entry.signature.trim() !== signature.content.trim()) fail(`updater signature mismatch: ${platform}`)
   }
-  if (!macArm64Only && without !== 'linux') {
+  if (!macOnlyRelease && without !== 'linux') {
     validateLinuxPackages(version, requireCurrentAsset)
   }
   return { version }
@@ -134,11 +142,11 @@ export function validateRelease({ tag, draft, assets, latest, without, macArm64O
 async function main(args) {
   const tag = args.shift()
   versionOf(tag)
-  let without, macArm64Only = false, linuxOnly = false, linuxAmd64Only = false, confirm
+  let without, macOnly = false, macArm64Only = false, linuxOnly = false, linuxAmd64Only = false, confirm
   const rest = []
   for (let i = 0; i < args.length; i++) {
     if (args[i] === '--confirm') {
-      if (confirm !== undefined || i + 1 >= args.length) fail('usage: release-publish.sh <tag> [--without windows|linux | --mac-arm64-only | --linux-only | --linux-amd64-only] [--confirm "<tag> <mode>"]')
+      if (confirm !== undefined || i + 1 >= args.length) fail('usage: release-publish.sh <tag> [--without windows|linux | --mac-only | --mac-arm64-only | --linux-only | --linux-amd64-only] [--confirm "<tag> <mode>"]')
       confirm = args[++i]
     } else {
       rest.push(args[i])
@@ -147,10 +155,11 @@ async function main(args) {
   if (rest.length) {
     if (rest.length === 1 && rest[0] === '--linux-amd64-only') linuxAmd64Only = true
     else if (rest.length === 1 && rest[0] === '--linux-only') linuxOnly = true
+    else if (rest.length === 1 && rest[0] === '--mac-only') macOnly = true
     else if (rest.length === 1 && rest[0] === '--mac-arm64-only') macArm64Only = true
     else if (rest.length === 2 && rest[0] === '--without' && ['windows', 'linux'].includes(rest[1])) without = rest[1]
-    else fail('usage: release-publish.sh <tag> [--without windows|linux | --mac-arm64-only | --linux-only | --linux-amd64-only] [--confirm "<tag> <mode>"]')
-    const expectedConfirm = linuxAmd64Only ? `${tag} linux-amd64-only` : linuxOnly ? `${tag} linux-only` : macArm64Only ? `${tag} mac-arm64-only` : `${tag} without ${without}`
+    else fail('usage: release-publish.sh <tag> [--without windows|linux | --mac-only | --mac-arm64-only | --linux-only | --linux-amd64-only] [--confirm "<tag> <mode>"]')
+    const expectedConfirm = linuxAmd64Only ? `${tag} linux-amd64-only` : linuxOnly ? `${tag} linux-only` : macArm64Only ? `${tag} mac-arm64-only` : macOnly ? `${tag} mac-only` : `${tag} without ${without}`
     if (confirm !== undefined) {
       if (confirm !== expectedConfirm) fail('omission confirmation did not match the exact tag/platform')
     } else if (!process.stdin.isTTY || !process.stdout.isTTY) {
@@ -159,6 +168,7 @@ async function main(args) {
   } else if (confirm !== undefined) {
     fail('--confirm is only valid with a platform omission flag')
   }
+  const macOnlyRelease = macOnly || macArm64Only
   const linuxRelease = linuxOnly || linuxAmd64Only
   const linuxArchitectures = linuxAmd64Only ? ['amd64'] : ['amd64', 'arm64']
   const repo = process.env.GH_REPO || 'wizlijun/note.md'
@@ -197,7 +207,7 @@ async function main(args) {
     for (const asset of assets) {
       if (!linuxRelease && asset.name.endsWith('.sig')) asset.content = download(asset.name).toString('utf8')
     }
-    if (!macArm64Only && without !== 'linux') {
+    if (!macOnlyRelease && without !== 'linux') {
       const checksums = download('SHA256SUMS-linux.txt')
       assets.find(a => a.name === 'SHA256SUMS-linux.txt').content = checksums.toString('utf8')
       for (const arch of linuxArchitectures) {
@@ -215,9 +225,9 @@ async function main(args) {
       asset.sha256 = createHash('sha256').update(bytes).digest('hex')
       asset.bytes = bytes.length
     }
-    validateRelease({ tag, draft: release.isDraft, assets, latest, without, macArm64Only, linuxOnly, linuxAmd64Only, approvedCompanion })
-    if ((without || macArm64Only || linuxRelease) && confirm === undefined) {
-      const exact = linuxAmd64Only ? `${tag} linux-amd64-only` : linuxOnly ? `${tag} linux-only` : macArm64Only ? `${tag} mac-arm64-only` : `${tag} without ${without}`
+    validateRelease({ tag, draft: release.isDraft, assets, latest, without, macOnly, macArm64Only, linuxOnly, linuxAmd64Only, approvedCompanion })
+    if ((without || macOnlyRelease || linuxRelease) && confirm === undefined) {
+      const exact = linuxAmd64Only ? `${tag} linux-amd64-only` : linuxOnly ? `${tag} linux-only` : macArm64Only ? `${tag} mac-arm64-only` : macOnly ? `${tag} mac-only` : `${tag} without ${without}`
       const terminal = createInterface({ input: process.stdin, output: process.stdout })
       try {
         const answer = await terminal.question(`Type exactly "${exact}" to publish with this omission: `)

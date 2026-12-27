@@ -10,6 +10,7 @@ export function validateRelease(input: {
   latest?: { version: string; platforms: Record<string, { url: string; signature: string }> };
   approvedCompanion?: unknown;
   without?: string;
+  macOnly?: boolean;
   macArm64Only?: boolean;
   linuxOnly?: boolean;
   linuxAmd64Only?: boolean;

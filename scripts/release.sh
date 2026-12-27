@@ -659,5 +659,5 @@ printf '\033[1;32m✓\033[0m draft ready: %s\n' "$URL"
 if (( ARM64_ONLY )); then
   echo "Run scripts/release-publish.sh $TAG --mac-arm64-only"
 else
-  echo "Upload Windows/Linux packages, then run scripts/release-publish.sh $TAG"
+  echo "Upload Windows/Linux packages, then run scripts/release-publish.sh $TAG (or --mac-only for macOS dual-architecture only)"
 fi
