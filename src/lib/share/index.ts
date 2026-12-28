@@ -11,7 +11,7 @@ import { isUnder } from '../sotvault-logic'
 import { unpublish } from './unpublish'
 import { copyShareLink } from './copy-link'
 import { uploadImage } from './upload-image'
-import { listConfiguredShareServices, resolveShareService } from './config'
+import { buildShareUrl, listConfiguredShareServices, resolveShareService } from './config'
 import { ShareError, type ShareProvider } from './types'
 import { t } from '../i18n/store.svelte'
 import type { Messages } from '../i18n/en'
@@ -133,7 +133,7 @@ export async function sharePublishCurrent(): Promise<void> {
     // On WorkBuddy, point the fallback og:image to the user's own domain so
     // WeChat link cards can fetch the thumbnail reliably without GitHub access.
     const html = cfg.provider === 'workbuddy'
-      ? await bakeShareHtml(tab, themeId, { imageUrl: `${cfg.baseUrl}/assets/og-default.png` })
+      ? await bakeShareHtml(tab, themeId, { imageUrl: buildShareUrl(cfg.baseUrl, '/assets/og-default.png') })
       : await bakeShareHtml(tab, themeId)
     if (!html) return reportError(new ShareError('empty_content'), t('share.action.share'))
 

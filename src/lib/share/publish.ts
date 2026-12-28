@@ -1,5 +1,5 @@
 import { post } from './client'
-import { isUrlOnBase } from './config'
+import { buildShareUrl, isUrlOnBase } from './url'
 import { generateSlug } from './slug'
 import { getRecord, putRecord } from './records'
 import { ShareError, type HtmlShareRecord, type ShareProvider } from './types'
@@ -85,8 +85,7 @@ export async function publishHtml(input: PublishHtmlInput): Promise<PublishHtmlR
     }
   }
 
-  const base = input.baseUrl.replace(/\/+$/, '')
-  const shareUrl = `${base}/${currentSlug}`
+  const shareUrl = buildShareUrl(input.baseUrl, `/${currentSlug}`)
   const now = new Date().toISOString()
   const expiresAt = expiresInSeconds == null
     ? null

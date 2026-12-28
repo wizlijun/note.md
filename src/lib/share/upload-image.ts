@@ -1,6 +1,6 @@
 import { readFile } from '@tauri-apps/plugin-fs'
 import { postBytes, del } from './client'
-import { isUrlOnBase } from './config'
+import { applyBaseQueryToUrl, isUrlOnBase } from './url'
 import { getRecord, putRecord } from './records'
 import { ShareError, type ImageShareRecord, type ShareProvider } from './types'
 
@@ -47,7 +47,7 @@ export async function uploadImage(input: UploadImageInput): Promise<UploadImageR
   const resp = await postBytes('/upload', bytes, mime, headers)
   const id = resp.id ?? ''
   const respExt = resp.ext ?? ext
-  const url = resp.url ?? ''
+  const url = applyBaseQueryToUrl(resp.url ?? '', input.baseUrl)
   const expiresAt = resp.expires_at ?? null
   const sizeBytes = typeof resp.size_bytes === 'number' ? resp.size_bytes : bytes.byteLength
 

@@ -7,6 +7,8 @@ For the full commit history, see the git log.
 
 ## Unreleased
 
+- **WorkBuddy share URLs with `?sharecode=...` now work end-to-end.** You can paste the full `https://<app>.app.workbuddy.host/?sharecode=...` URL directly into Preferences → Share → WorkBuddy Service URL; note.md preserves and propagates `sharecode` across publish/upload/revoke API calls, generated document and image links, WeChat `og:image` thumbnails, embedded reading-time beacons, Reading Insights queries, and Project Share endpoints. Note: the companion `Fcitx5 for Sumi` input method installer remains Apple Silicon-only on macOS.
+
 ## v6.1228.2 — 2026-12-28
 
 - **Added WorkBuddy Share Service (WeChat Direct) as a second selectable share provider alongside Cloudflare Worker.** Choose between **Cloudflare Worker (Default)** and **WorkBuddy Share Service (WeChat Direct)** in Preferences → Share with independent Service URL and API Key credentials preserved per provider; switching providers cleanly starts fresh shares on the target origin, routes link revocation back to the originating service, points default WorkBuddy link-card thumbnails to `<service>/assets/og-default.png` for direct WeChat rendering, and aggregates Reading Insights audience analytics across all configured services. Existing Cloudflare Worker configurations require no migration. Note: the companion `Fcitx5 for Sumi` input method installer remains Apple Silicon-only on macOS.

@@ -76,4 +76,17 @@ describe('fetchAudienceStatsAll', () => {
     vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('offline'))
     expect(await fetchAudienceStatsAll('https://w/', 'k', '2026-07-08', '2026-07-08')).toEqual({})
   })
+  it('merges WorkBuddy ?sharecode=... query params cleanly without duplicate ?', async () => {
+    const spy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(JSON.stringify({}), { status: 200 }))
+    await fetchAudienceStatsAll(
+      'https://notemd-share.app.workbuddy.host/?sharecode=N5VHNMXMUI',
+      'apikey',
+      '2026-07-08',
+      '2026-07-08',
+    )
+    const calledUrl = String(spy.mock.calls[0][0])
+    expect(calledUrl.startsWith('https://notemd-share.app.workbuddy.host/a/stats-all?')).toBe(true)
+    expect(calledUrl.split('?')).toHaveLength(2)
+    expect(new URL(calledUrl).searchParams.get('sharecode')).toBe('N5VHNMXMUI')
+  })
 })

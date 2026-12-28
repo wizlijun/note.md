@@ -1,3 +1,5 @@
+import { buildShareUrl } from '../share/url'
+
 export interface AudienceStats {
   total_ms: number
   unique_readers: number
@@ -36,9 +38,8 @@ export async function fetchAudienceStats(
   toDay: string,
 ): Promise<AudienceStats | null> {
   try {
-    const base = baseUrl.replace(/\/+$/, '')
     const { from, to } = dayRangeToEpoch(fromDay, toDay)
-    const url = `${base}/a/stats?slug=${encodeURIComponent(slug)}&from=${from}&to=${to}`
+    const url = buildShareUrl(baseUrl, `/a/stats?slug=${encodeURIComponent(slug)}&from=${from}&to=${to}`)
     const res = await fetch(url, { headers: { Authorization: `Bearer ${apiKey}` } })
     if (!res.ok) return null
     return (await res.json()) as AudienceStats
@@ -62,9 +63,8 @@ export async function fetchAudienceStatsBatch(
 ): Promise<Record<string, AudienceStats>> {
   if (slugs.length === 0) return {}
   try {
-    const base = baseUrl.replace(/\/+$/, '')
     const { from, to } = dayRangeToEpoch(fromDay, toDay)
-    const res = await fetch(`${base}/a/stats-batch`, {
+    const res = await fetch(buildShareUrl(baseUrl, '/a/stats-batch'), {
       method: 'POST',
       cache: 'no-store',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
@@ -90,9 +90,8 @@ export async function fetchAudienceStatsAll(
   toDay: string,
 ): Promise<Record<string, AudienceStats>> {
   try {
-    const base = baseUrl.replace(/\/+$/, '')
     const { from, to } = dayRangeToEpoch(fromDay, toDay)
-    const res = await fetch(`${base}/a/stats-all?from=${from}&to=${to}`, {
+    const res = await fetch(buildShareUrl(baseUrl, `/a/stats-all?from=${from}&to=${to}`), {
       cache: 'no-store',
       headers: { Authorization: `Bearer ${apiKey}` },
     })
@@ -116,9 +115,8 @@ export async function fetchAudienceSessions(
   toDay: string,
 ): Promise<AudienceSession[]> {
   try {
-    const base = baseUrl.replace(/\/+$/, '')
     const { from, to } = dayRangeToEpoch(fromDay, toDay)
-    const url = `${base}/a/sessions?slug=${encodeURIComponent(slug)}&from=${from}&to=${to}`
+    const url = buildShareUrl(baseUrl, `/a/sessions?slug=${encodeURIComponent(slug)}&from=${from}&to=${to}`)
     const res = await fetch(url, { cache: 'no-store', headers: { Authorization: `Bearer ${apiKey}` } })
     if (!res.ok) return []
     const body = (await res.json()) as { sessions?: AudienceSession[] }

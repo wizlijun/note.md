@@ -90,4 +90,21 @@ describe('uploadImage', () => {
     expect(del).not.toHaveBeenCalled()
     expect((records.getRecord('/foo.png') as ImageShareRecord | undefined)?.provider).toBe('workbuddy')
   })
+
+  it('propagates WorkBuddy ?sharecode=... onto returned image URLs', async () => {
+    ;(postBytes as any).mockResolvedValue({
+      id: 'WB9', ext: 'png',
+      url: 'https://notemd-share.app.workbuddy.host/f/WB9.png',
+      expires_at: null, size_bytes: 4,
+    })
+    const r = await uploadImage({
+      path: '/pic.png', filename: 'pic.png',
+      baseUrl: 'https://notemd-share.app.workbuddy.host/?sharecode=N5VHNMXMUI',
+      provider: 'workbuddy', defaultExpiry: 'never',
+    })
+    expect(r.url).toBe('https://notemd-share.app.workbuddy.host/f/WB9.png?sharecode=N5VHNMXMUI')
+    expect((records.getRecord('/pic.png') as ImageShareRecord | undefined)?.url).toBe(
+      'https://notemd-share.app.workbuddy.host/f/WB9.png?sharecode=N5VHNMXMUI',
+    )
+  })
 })

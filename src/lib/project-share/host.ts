@@ -2,6 +2,7 @@ import { invoke } from '@tauri-apps/api/core'
 import { Store } from '@tauri-apps/plugin-store'
 import { sha256Hex } from '../hash'
 import { generateSlug } from '../share/slug'
+import { buildShareUrl } from '../share/url'
 import { buildProjectBundle } from './bundle'
 import { buildHtmlProjectBundle } from './html-bundle'
 import { installedProjectEditorKit, type EditorKitDescriptor } from './editor-kit'
@@ -173,7 +174,7 @@ async function configuration() {
   if (!svc) throw new Error('请先在设置中配置分享服务地址和 API Key')
   const { baseUrl, apiKey } = svc
   const url = new URL(baseUrl)
-  if (!['https:', 'http:'].includes(url.protocol) || url.username || url.password || url.search || url.hash) throw new Error('分享服务地址无效')
+  if (!['https:', 'http:'].includes(url.protocol) || url.username || url.password || url.hash) throw new Error('分享服务地址无效')
   const expiry = String(getPluginScopedKey('share.defaultExpiry') ?? '7d')
   const expiresInSeconds = expiry === 'never' ? null : ({ '7d': 7, '30d': 30, '90d': 90 }[expiry] ?? 7) * 86400
   return { baseUrl, apiKey, expiresInSeconds }
@@ -184,7 +185,7 @@ function checkService(identity: ProjectIdentity | undefined, baseUrl: string): v
 }
 
 async function ownerRequest(baseUrl: string, apiKey: string, path: string, method = 'GET', body?: unknown): Promise<any> {
-  const response = await fetch(baseUrl + path, {
+  const response = await fetch(buildShareUrl(baseUrl, path), {
     method, headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   })
@@ -239,10 +240,10 @@ export async function publishProject(info: ProjectInfo, files: ProjectFile[], ti
     const kit = htmlEntry ? { editorKit: undefined, warnings: [] as string[] } : await installedProjectEditorKit(identity.baseUrl, cfg.apiKey)
     const html = htmlEntry
       ? buildHtmlProjectBundle(snapshot)
-      : buildProjectBundle(snapshot, `${identity.baseUrl}/feedback/${identity.slug}`, {
+      : buildProjectBundle(snapshot, buildShareUrl(identity.baseUrl, `/feedback/${identity.slug}`), {
         editorKit: kit.editorKit,
-        versionUrl: `${identity.baseUrl}/project/${identity.slug}/version`,
-        title: shareTitle, presentation, publicationPending: true, archiveUrl: `${identity.baseUrl}/project/${identity.slug}/download`,
+        versionUrl: buildShareUrl(identity.baseUrl, `/project/${identity.slug}/version`),
+        title: shareTitle, presentation, publicationPending: true, archiveUrl: buildShareUrl(identity.baseUrl, `/project/${identity.slug}/download`),
       })
     await projectCommand('bundle', { project_id: info.project_id, snapshotId: snapshot.snapshotId, html })
     const plan = await createArtifactPlan('entry', new TextEncoder().encode(html))
@@ -257,7 +258,7 @@ export async function publishProject(info: ProjectInfo, files: ProjectFile[], ti
   }
   // Always retry the durable save before the first request, including in-memory Store retries.
   await remember(identity)
-  const url = `${identity.baseUrl}/${identity.slug}`
+  const url = buildShareUrl(identity.baseUrl, `/${identity.slug}`)
   const finish = async (pending: ProjectPending, expiresAt: string | null, publicationId?: string): Promise<ProjectPublishResult> => {
     published = await projectCommand<ProjectInfo>('published', { project_id: info.project_id, snapshotId: pending.snapshotId, url })
     const complete: ProjectIdentity = { ...identity, url, publishedSnapshotId: pending.snapshotId, expiresAt,
@@ -282,7 +283,7 @@ export async function publishProject(info: ProjectInfo, files: ProjectFile[], ti
     if (!remote?.legacy) throw new Error('原发布状态无法确认，本轮不续期。请保留冻结输入，主动发起新一轮分享。')
     if (remote.legacy.project_id && remote.legacy.project_id !== info.project_id) throw new Error('旧分享项目身份不匹配')
     if (remote.legacy.expires_at && Date.parse(remote.legacy.expires_at) <= Date.now()) throw new Error('原分享已到期，本轮不续期。请保留冻结输入，主动发起新一轮分享。')
-    const response = await fetch(identity.baseUrl + path + 'legacy', {
+    const response = await fetch(buildShareUrl(identity.baseUrl, path + 'legacy'), {
       method: 'POST', headers: { Authorization: `Bearer ${cfg.apiKey}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({ edit_token: identity.edit_token }),
     })
@@ -360,7 +361,7 @@ export async function publishProject(info: ProjectInfo, files: ProjectFile[], ti
           const known = confirmed.find(item => item.number === part.number)
           if (known) { if (!validPartReceipt(known, part)) throw new Error('本机分片回执与冻结计划不一致'); continue }
           const bytes = artifact.bytes.subarray((part.number - 1) * MULTIPART_BYTES, (part.number - 1) * MULTIPART_BYTES + part.bytes)
-          const response = await uploadProjectPart(identity.baseUrl + path + 'part', {
+          const response = await uploadProjectPart(buildShareUrl(identity.baseUrl, path + 'part'), {
             Authorization: `Bearer ${cfg.apiKey}`, 'Content-Type': 'application/octet-stream', 'X-Edit-Token': identity.edit_token,
             'X-Publication-Id': pending.publicationId, 'X-Upload-Session': upload.sessionId, 'X-Artifact': artifact.name, 'X-Part-Number': String(part.number),
           }, bytes, { artifact: artifact.name, partNumber: part.number, partCount: plan.parts.length,
@@ -413,10 +414,10 @@ export async function publishProject(info: ProjectInfo, files: ProjectFile[], ti
     const presentation = htmlEntry ? undefined : await renderProjectPresentation(snapshot, { useCurrentTheme: pending.useCurrentTheme, frozenTheme: pending.frozenTheme })
     const html = htmlEntry
       ? buildHtmlProjectBundle(snapshot)
-      : buildProjectBundle(snapshot, `${identity.baseUrl}/feedback/${identity.slug}`, {
+      : buildProjectBundle(snapshot, buildShareUrl(identity.baseUrl, `/feedback/${identity.slug}`), {
         editorKit: pending.editorKit,
-        versionUrl: `${identity.baseUrl}/project/${identity.slug}/version`,
-        title: pending.shareTitle, presentation, archiveUrl: `${identity.baseUrl}/project/${identity.slug}/download`,
+        versionUrl: buildShareUrl(identity.baseUrl, `/project/${identity.slug}/version`),
+        title: pending.shareTitle, presentation, archiveUrl: buildShareUrl(identity.baseUrl, `/project/${identity.slug}/download`),
       })
     await projectCommand('bundle', { project_id: info.project_id, snapshotId: snapshot.snapshotId, html })
     await persist({ ...pending, phase: 'full', protocol: 2, archiveFormat: 'source', snapshotId: snapshot.snapshotId, warnings: [...(presentation?.warnings ?? []), ...(pending.kitWarnings ?? [])], upload: undefined })

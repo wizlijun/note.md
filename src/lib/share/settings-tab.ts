@@ -36,8 +36,8 @@ const STUB: PluginManifest = {
         key: 'share.workbuddyBaseUrl',
         type: 'string',
         label: 'WorkBuddy Service URL',
-        placeholder: 'https://share.yourdomain.com',
-        hint: 'Enter the root URL of your WorkBuddy share service (bind an ICP-licensed custom domain for direct WeChat viewing).',
+        placeholder: 'https://your-app.app.workbuddy.host/?sharecode=...',
+        hint: 'Paste the full WorkBuddy app share URL (including ?sharecode=...) or your custom domain root URL.',
         visibleWhen: { key: 'share.provider', equals: 'workbuddy' },
       },
       {
@@ -80,7 +80,7 @@ const STUB: PluginManifest = {
         },
       },
       'settings.hints': {
-        'share.workbuddyBaseUrl': '填写部署在 WorkBuddy 的分享服务根域名（微信内直接访问需绑定已备案的自定义 HTTPS 域名）。',
+        'share.workbuddyBaseUrl': '直接粘贴 WorkBuddy 应用分享完整链接（保留 ?sharecode=...），或填入已绑定的自定义 HTTPS 域名。',
         'share.workbuddyApiKey': '在 WorkBuddy 分享服务的 /console/setup 页面初始化后获取。',
       },
     },
@@ -103,7 +103,7 @@ const STUB: PluginManifest = {
         },
       },
       'settings.hints': {
-        'share.workbuddyBaseUrl': 'WorkBuddy 共有サービスのルート URL を入力してください（WeChat 直接閲覧には独自 HTTPS ドメインが必要です）。',
+        'share.workbuddyBaseUrl': 'WorkBuddy アプリ共有 URL（?sharecode=... を含む）または独自 HTTPS ドメインをそのまま貼り付けてください。',
         'share.workbuddyApiKey': 'WorkBuddy 共有サービスの /console/setup ページで生成した API Key を入力してください。',
       },
     },
@@ -126,7 +126,7 @@ const STUB: PluginManifest = {
         },
       },
       'settings.hints': {
-        'share.workbuddyBaseUrl': 'Stamm-URL Ihres WorkBuddy-Freigabedienstes eingeben (für direkten WeChat-Zugriff ist eine eigene HTTPS-Domain erforderlich).',
+        'share.workbuddyBaseUrl': 'Vollständige WorkBuddy-Freigabe-URL (inkl. ?sharecode=...) oder eigene HTTPS-Stamm-URL einfügen.',
         'share.workbuddyApiKey': 'Auf der Seite /console/setup Ihres WorkBuddy-Freigabedienstes erzeugt.',
       },
     },

@@ -8,7 +8,7 @@ import { renderDailyReport } from './report'
 import { getDeviceId } from '../settings.svelte'
 import { sotvaultStore } from '../sotvault.svelte'
 import { getRecord } from '../share/records'
-import { listConfiguredShareServices } from '../share/config'
+import { buildShareUrl, listConfiguredShareServices } from '../share/config'
 import { basename } from '../fs'
 
 const fs: Fs = {
@@ -104,7 +104,7 @@ export function buildDashboardDeps(vaultOverride?: string | null): AssembleDeps 
     // Audience-only shares carry no local record; prefer the service that returned the slug.
     resolveSlugUrl: (slug) => {
       const base = slugBaseUrl.get(slug) ?? primaryBaseUrl
-      return base ? `${trimSlash(base)}/${slug}` : null
+      return base ? buildShareUrl(base, `/${slug}`) : null
     },
     weights: DEFAULT_WEIGHTS,
   }

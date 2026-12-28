@@ -5,7 +5,10 @@
   try {
     var slug = location.pathname.replace(/^\//, '')
     if (!/^\d{4}-\d{2}-\d{2}-[a-z0-9-]{1,50}(?:-[a-zA-Z0-9]{2,4})?$/.test(slug)) return
-    var HIT = '/a/hit', SESSION = '/a/session'
+    var sc = ''
+    try { sc = new URLSearchParams(location.search).get('sharecode') || '' } catch (e) {}
+    var qs = sc ? '?sharecode=' + encodeURIComponent(sc) : ''
+    var HIT = '/a/hit' + qs, SESSION = '/a/session' + qs
     var IDLE = 30000, CAP = 1800000, BEAT = 15000
     var startTs = Date.now()
 

@@ -1,5 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import {
+  applyBaseQueryToUrl,
+  buildShareUrl,
   getActiveShareProvider,
   isUrlOnBase,
   listConfiguredShareServices,
@@ -107,5 +109,51 @@ describe('share/config', () => {
       baseUrl: 'https://cf.example.com',
       apiKey: 'cf-key',
     })
+  })
+
+  it('preserves WorkBuddy gateway query params (?sharecode=...) across paths, queries, and returned URLs', () => {
+    const wbRaw = '  https://notemd-share.app.workbuddy.host/?sharecode=N5VHNMXMUI#ignored  '
+    const normalized = normalizeBaseUrl(wbRaw)
+    expect(normalized).toBe('https://notemd-share.app.workbuddy.host?sharecode=N5VHNMXMUI')
+
+    expect(buildShareUrl(wbRaw, '/publish')).toBe(
+      'https://notemd-share.app.workbuddy.host/publish?sharecode=N5VHNMXMUI',
+    )
+    expect(buildShareUrl(wbRaw, '/2026-12-28-doc-abc')).toBe(
+      'https://notemd-share.app.workbuddy.host/2026-12-28-doc-abc?sharecode=N5VHNMXMUI',
+    )
+    expect(buildShareUrl(wbRaw, '/assets/og-default.png')).toBe(
+      'https://notemd-share.app.workbuddy.host/assets/og-default.png?sharecode=N5VHNMXMUI',
+    )
+    expect(buildShareUrl(wbRaw, '/a/stats-all?from=1&to=2')).toBe(
+      'https://notemd-share.app.workbuddy.host/a/stats-all?from=1&to=2&sharecode=N5VHNMXMUI',
+    )
+    // Does not duplicate sharecode if already present.
+    expect(buildShareUrl(wbRaw, '/a/hit?sharecode=CUSTOM')).toBe(
+      'https://notemd-share.app.workbuddy.host/a/hit?sharecode=CUSTOM',
+    )
+
+    // Propagates sharecode onto same-origin server-returned URLs (e.g. /upload image URL).
+    expect(
+      applyBaseQueryToUrl('https://notemd-share.app.workbuddy.host/f/abc123.png', wbRaw),
+    ).toBe('https://notemd-share.app.workbuddy.host/f/abc123.png?sharecode=N5VHNMXMUI')
+    // Leaves other-origin URLs untouched.
+    expect(
+      applyBaseQueryToUrl('https://cdn.other.com/f/abc123.png', wbRaw),
+    ).toBe('https://cdn.other.com/f/abc123.png')
+
+    // Origin/path matching ignores trailing query differences so updates and revokes stay bound.
+    expect(
+      isUrlOnBase(
+        'https://notemd-share.app.workbuddy.host/2026-12-28-doc-abc?sharecode=N5VHNMXMUI',
+        wbRaw,
+      ),
+    ).toBe(true)
+    expect(
+      isUrlOnBase(
+        'https://other-app.app.workbuddy.host/2026-12-28-doc-abc?sharecode=N5VHNMXMUI',
+        wbRaw,
+      ),
+    ).toBe(false)
   })
 })

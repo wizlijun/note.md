@@ -93,6 +93,28 @@ describe('publishHtml', () => {
     expect(rec?.provider).toBe('workbuddy')
     expect(rec?.created_at).not.toBe('2026-01-01T00:00:00Z')
   })
+
+  it('appends WorkBuddy ?sharecode=... onto generated share URLs and preserves update detection', async () => {
+    ;(post as any).mockResolvedValue({})
+    const wbBase = 'https://notemd-share.app.workbuddy.host/?sharecode=N5VHNMXMUI'
+    const first = await publishHtml({
+      path: '/wb.md', filename: 'wb.md', html: '<p>v1</p>',
+      baseUrl: wbBase, provider: 'workbuddy',
+      defaultExpiry: 'never', slugRandomSuffix: true,
+      src: 'wb.md',
+    })
+    expect(first.isUpdate).toBe(false)
+    expect(first.url).toBe('https://notemd-share.app.workbuddy.host/2026-05-09-foo-XYZ?sharecode=N5VHNMXMUI')
+
+    const second = await publishHtml({
+      path: '/wb.md', filename: 'wb.md', html: '<p>v2</p>',
+      baseUrl: wbBase, provider: 'workbuddy',
+      defaultExpiry: 'never', slugRandomSuffix: true,
+      src: 'wb.md',
+    })
+    expect(second.isUpdate).toBe(true)
+    expect(second.url).toBe(first.url)
+  })
 })
 
 describe('vaultRelativeSrc', () => {

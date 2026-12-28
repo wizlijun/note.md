@@ -104,6 +104,23 @@ describe('sharePublishCurrent', () => {
       imageUrl: 'https://wb.example.com/assets/og-default.png',
     })
   })
+
+  it('preserves WorkBuddy ?sharecode=... on og:image when configured with a WorkBuddy share URL', async () => {
+    const wbConfig: Record<string, unknown> = {
+      'share.provider': 'workbuddy',
+      'share.workbuddyBaseUrl': 'https://notemd-share.app.workbuddy.host/?sharecode=N5VHNMXMUI',
+      'share.workbuddyApiKey': 'wb-key',
+    }
+    vi.mocked(getPluginScopedKey).mockImplementation((k: string) => wbConfig[k])
+    expect(getShareConfig()).toMatchObject({
+      provider: 'workbuddy',
+      baseUrl: 'https://notemd-share.app.workbuddy.host?sharecode=N5VHNMXMUI',
+    })
+    await sharePublishCurrent()
+    expect(bakeShareHtml).toHaveBeenCalledWith(expect.anything(), 'paper-light', {
+      imageUrl: 'https://notemd-share.app.workbuddy.host/assets/og-default.png?sharecode=N5VHNMXMUI',
+    })
+  })
 })
 
 describe('shareUnpublishCurrent', () => {

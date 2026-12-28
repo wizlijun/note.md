@@ -1,5 +1,5 @@
 import { ShareError, type ShareServiceTarget, type ShareSettings } from './types'
-import { normalizeBaseUrl, normalizeShareProvider, resolveShareService } from './config'
+import { buildShareUrl, normalizeBaseUrl, normalizeShareProvider, resolveShareService } from './config'
 
 export type ShareRequestTarget = Pick<ShareServiceTarget, 'baseUrl' | 'apiKey'>
 
@@ -28,7 +28,7 @@ function buildUrl(path: string, target?: ShareRequestTarget): { url: string; api
     ? { baseUrl: normalizeBaseUrl(target.baseUrl), apiKey: target.apiKey.trim() }
     : resolveActiveTarget()
   if (!cfg || !cfg.baseUrl || !cfg.apiKey) throw new ShareError('not_configured')
-  return { url: cfg.baseUrl + path, apiKey: cfg.apiKey }
+  return { url: buildShareUrl(cfg.baseUrl, path), apiKey: cfg.apiKey }
 }
 
 async function call(

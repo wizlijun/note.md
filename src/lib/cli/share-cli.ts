@@ -23,6 +23,7 @@ import { unpublish } from '../share/unpublish'
 import { copyShareLink } from '../share/copy-link'
 import { uploadImage } from '../share/upload-image'
 import { ShareError } from '../share/types'
+import { buildShareUrl } from '../share/url'
 import { getRecord } from '../share/records'
 import { basenameOf, extensionOf, inferKind, type CliPayload } from './cli-runner'
 import type { Tab } from '../tabs.svelte'
@@ -287,7 +288,7 @@ export async function runShareCli(payload: CliPayload, deps: ShareCliDeps): Prom
     // bakeShareHtml throws ShareError('too_large') itself when input/output
     // exceeds 25 MB — the outer catch maps it to exit 4 / code 'too_large'.
     const html = cfg.provider === 'workbuddy'
-      ? await bakeShareHtml(tab, themeId, { imageUrl: `${cfg.baseUrl}/assets/og-default.png` })
+      ? await bakeShareHtml(tab, themeId, { imageUrl: buildShareUrl(cfg.baseUrl, '/assets/og-default.png') })
       : await bakeShareHtml(tab, themeId)
     if (!html) {
       await failShare('empty_content', 'empty_content')

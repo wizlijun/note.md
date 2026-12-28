@@ -1,5 +1,8 @@
 import { getPluginScopedKey } from '../settings.svelte'
 import type { ShareProvider, ShareServiceTarget } from './types'
+import { applyBaseQueryToUrl, buildShareUrl, isUrlOnBase, normalizeBaseUrl } from './url'
+
+export { applyBaseQueryToUrl, buildShareUrl, isUrlOnBase, normalizeBaseUrl }
 
 export type ShareKeyReader = (key: string) => unknown
 
@@ -12,10 +15,6 @@ const PROVIDER_KEYS: Record<ShareProvider, { baseUrl: string; apiKey: string }> 
 
 export function normalizeShareProvider(value: unknown): ShareProvider {
   return value === 'workbuddy' ? 'workbuddy' : 'cloudflare'
-}
-
-export function normalizeBaseUrl(value: unknown): string {
-  return typeof value === 'string' ? value.trim().replace(/\/+$/, '') : ''
 }
 
 function normalizeApiKey(value: unknown): string {
@@ -63,18 +62,6 @@ export function listConfiguredShareServices(
 }
 
 /**
- * Whether `recordUrl` belongs to the service rooted at `baseUrl`.
- * Non-URL placeholders (used in legacy unit tests) return true so existing
- * behavior is preserved; real http(s) URLs must share the exact base prefix.
- */
-export function isUrlOnBase(recordUrl: string | undefined, baseUrl: string): boolean {
-  const base = normalizeBaseUrl(baseUrl)
-  if (!base || !recordUrl) return false
-  if (!/^https?:\/\//i.test(recordUrl)) return true
-  return recordUrl === base || recordUrl.startsWith(base + '/')
-}
-
-/**
  * Match a stored share record URL back to its originating configured provider
  * so revoking a record published under the non-active provider still targets
  * the right server and API key.
@@ -86,7 +73,7 @@ export function resolveServiceForUrl(
 ): ShareServiceTarget | null {
   if (recordUrl && /^https?:\/\//i.test(recordUrl)) {
     const services = listConfiguredShareServices(readKey)
-    const exact = services.find((svc) => recordUrl === svc.baseUrl || recordUrl.startsWith(svc.baseUrl + '/'))
+    const exact = services.find((svc) => isUrlOnBase(recordUrl, svc.baseUrl))
     if (exact) return exact
   }
   if (providerHint) {

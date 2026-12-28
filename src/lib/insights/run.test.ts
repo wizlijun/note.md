@@ -78,4 +78,21 @@ describe('insights/run multi-provider audience aggregation', () => {
       { start: 2000, end: 5000, ms: 3000 },
     ])
   })
+
+  it('preserves WorkBuddy ?sharecode=... in resolveSlugUrl', async () => {
+    Object.assign(settingsBag, {
+      'share.provider': 'workbuddy',
+      'share.workbuddyBaseUrl': 'https://notemd-share.app.workbuddy.host/?sharecode=N5VHNMXMUI',
+      'share.workbuddyApiKey': 'wb-key',
+    })
+    vi.mocked(fetchAudienceStatsAll).mockResolvedValue({
+      '2026-12-28-doc-abc': { total_ms: 5000, unique_readers: 1, days: { '2026-12-28': 5000 } },
+    })
+
+    const deps = buildDashboardDeps('/vault')
+    await deps.fetchAudienceAll('2026-12-28', '2026-12-28')
+    expect(deps.resolveSlugUrl('2026-12-28-doc-abc')).toBe(
+      'https://notemd-share.app.workbuddy.host/2026-12-28-doc-abc?sharecode=N5VHNMXMUI',
+    )
+  })
 })
