@@ -7,6 +7,8 @@ For the full commit history, see the git log.
 
 ## Unreleased
 
+- **Added WorkBuddy Share Service (WeChat Direct) as a second selectable share provider alongside Cloudflare Worker.** Choose between **Cloudflare Worker (Default)** and **WorkBuddy Share Service (WeChat Direct)** in Preferences → Share with independent Service URL and API Key credentials preserved per provider; switching providers cleanly starts fresh shares on the target origin, routes link revocation back to the originating service, points default WorkBuddy link-card thumbnails to `<service>/assets/og-default.png` for direct WeChat rendering, and aggregates Reading Insights audience analytics across all configured services. Existing Cloudflare Worker configurations require no migration. Note: the companion `Fcitx5 for Sumi` input method installer remains Apple Silicon-only on macOS.
+
 ## v6.1228.1 — 2026-12-28
 
 - **Major Rich-mode editing speedup for long Markdown documents (16×–40× faster typing, down to single-digit milliseconds).** Replaced per-keystroke full-document SHA-256 hashing, full-tree validation, and full ProseMirror re-emission with lazy hashing, localized incremental token/node reuse, O(1) dirty-dot updates, and 200 ms debounced content/TOC synchronization with lossless synchronous flush on save, mode switch, tab switch, and close.

@@ -32,3 +32,16 @@ export function pluginTabLabel(m: PluginManifest, fallback: string): string {
 export function pluginFieldLabel(m: PluginManifest, key: string, fallback: string): string {
   return m.i18n?.[i18n.locale]?.['settings.fields']?.[key] ?? fallback
 }
+
+/** Localized label for a select field's option value, falling back to English
+ *  manifest i18n and then the raw option value. */
+export function pluginOptionLabel(m: PluginManifest, fieldKey: string, option: string): string {
+  return m.i18n?.[i18n.locale]?.['settings.options']?.[fieldKey]?.[option]
+    ?? m.i18n?.en?.['settings.options']?.[fieldKey]?.[option]
+    ?? option
+}
+
+/** Localized helper hint for a settings field, if declared. */
+export function pluginFieldHint(m: PluginManifest, key: string, fallback?: string): string | undefined {
+  return m.i18n?.[i18n.locale]?.['settings.hints']?.[key] ?? fallback
+}

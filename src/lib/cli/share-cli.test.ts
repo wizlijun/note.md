@@ -31,6 +31,7 @@ import { copyShareLink } from '../share/copy-link'
 import { getRecord } from '../share/records'
 
 const CFG = {
+  provider: 'cloudflare' as const,
   baseUrl: 'https://w',
   defaultExpiry: 'never' as const,
   slugRandomSuffix: true,

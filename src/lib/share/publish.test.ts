@@ -70,6 +70,29 @@ describe('publishHtml', () => {
     })
     expect((post as any).mock.calls[0][1].expires_in_seconds).toBe(604800)
   })
+
+  it('starts a fresh share instead of updating when publishing to a different provider baseUrl', async () => {
+    await (records as any).putRecord('/foo.md', {
+      provider: 'cloudflare',
+      slug: 'old-cf-slug', edit_token: 'oldtok',
+      url: 'https://cf.example.com/old-cf-slug', created_at: '2026-01-01T00:00:00Z',
+      expires_at: null, filename: 'foo.md',
+    })
+    ;(post as any).mockResolvedValue({})
+    const r = await publishHtml({
+      path: '/foo.md', filename: 'foo.md', html: '<p>wb</p>',
+      baseUrl: 'https://wb.example.com', provider: 'workbuddy',
+      defaultExpiry: 'never', slugRandomSuffix: true,
+      src: 'foo.md',
+    })
+    expect(r.isUpdate).toBe(false)
+    expect(r.slug).toBe('2026-05-09-foo-XYZ')
+    expect(r.url).toBe('https://wb.example.com/2026-05-09-foo-XYZ')
+    expect((post as any).mock.calls[0][1].edit_token).not.toBe('oldtok')
+    const rec = records.getRecord('/foo.md') as HtmlShareRecord | undefined
+    expect(rec?.provider).toBe('workbuddy')
+    expect(rec?.created_at).not.toBe('2026-01-01T00:00:00Z')
+  })
 })
 
 describe('vaultRelativeSrc', () => {

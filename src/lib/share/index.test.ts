@@ -85,6 +85,25 @@ describe('sharePublishCurrent', () => {
       message: 'share.errPrefix',
     }))
   })
+
+  it('uses WorkBuddy endpoint and self-hosted og:image when workbuddy provider is selected', async () => {
+    const wbConfig: Record<string, unknown> = {
+      'share.provider': 'workbuddy',
+      'share.baseUrl': 'https://cf.example.com',
+      'share.apiKey': 'cf-key',
+      'share.workbuddyBaseUrl': 'https://wb.example.com/',
+      'share.workbuddyApiKey': 'wb-key',
+    }
+    vi.mocked(getPluginScopedKey).mockImplementation((k: string) => wbConfig[k])
+    expect(getShareConfig()).toMatchObject({
+      provider: 'workbuddy',
+      baseUrl: 'https://wb.example.com',
+    })
+    await sharePublishCurrent()
+    expect(bakeShareHtml).toHaveBeenCalledWith(expect.anything(), 'paper-light', {
+      imageUrl: 'https://wb.example.com/assets/og-default.png',
+    })
+  })
 })
 
 describe('shareUnpublishCurrent', () => {

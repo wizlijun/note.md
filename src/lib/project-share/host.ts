@@ -168,9 +168,10 @@ export async function rememberProjectLocation(info: ProjectInfo): Promise<void> 
 
 async function configuration() {
   const { getPluginScopedKey } = await import('../settings.svelte')
-  const baseUrl = String(getPluginScopedKey('share.baseUrl') ?? '').replace(/\/+$/, '')
-  const apiKey = String(getPluginScopedKey('share.apiKey') ?? '')
-  if (!baseUrl || !apiKey) throw new Error('请先在设置中配置分享服务地址和 API Key')
+  const { resolveShareService } = await import('../share/config')
+  const svc = resolveShareService(getPluginScopedKey)
+  if (!svc) throw new Error('请先在设置中配置分享服务地址和 API Key')
+  const { baseUrl, apiKey } = svc
   const url = new URL(baseUrl)
   if (!['https:', 'http:'].includes(url.protocol) || url.username || url.password || url.search || url.hash) throw new Error('分享服务地址无效')
   const expiry = String(getPluginScopedKey('share.defaultExpiry') ?? '7d')

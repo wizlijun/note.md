@@ -319,6 +319,15 @@ describe('bakeShareHtml', () => {
     __setImageReaderForTests(null)
   })
 
+  it('supports custom og:image override for self-hosted providers like WorkBuddy', async () => {
+    __setImageReaderForTests(async () => new Uint8Array([0]))
+    const t = fakeTab({ currentContent: '# WeChat Ready\n\nbody.' })
+    const html = await bakeShareHtml(t, 'default', { imageUrl: 'https://share.mybrand.cn/assets/og-default.png' })
+    expect(html).toContain('property="og:image" content="https://share.mybrand.cn/assets/og-default.png"')
+    expect(html).toContain('name="twitter:image" content="https://share.mybrand.cn/assets/og-default.png"')
+    __setImageReaderForTests(null)
+  })
+
   it('defaults to the default theme when no theme id is passed', async () => {
     __setImageReaderForTests(async () => new Uint8Array([0]))
     const t = fakeTab({ currentContent: '# Hi' })

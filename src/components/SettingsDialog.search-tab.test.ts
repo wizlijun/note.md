@@ -494,6 +494,55 @@ describe('SettingsDialog — single-file share theme preference', () => {
     await settle()
     expect(getPluginScopedAll('share')['share.useCurrentTheme']).toBe(true)
   })
+
+  it('switches between Cloudflare Worker and WorkBuddy share providers while preserving separate credentials', async () => {
+    await settingsModule.setPluginScopedValue('share', 'provider', undefined)
+    await settingsModule.setPluginScopedValue('share', 'baseUrl', 'https://cf.example.com')
+    await settingsModule.setPluginScopedValue('share', 'apiKey', 'cf-secret')
+    await settingsModule.setPluginScopedValue('share', 'workbuddyBaseUrl', '')
+    await settingsModule.setPluginScopedValue('share', 'workbuddyApiKey', '')
+
+    await mountDialog()
+    await settle()
+    openSettings('share')
+    await settle()
+
+    const findField = (pattern: RegExp) =>
+      Array.from(document.querySelectorAll('.plugin-field')).find((el) => pattern.test(el.textContent ?? ''))
+
+    // Default provider is Cloudflare Worker: Cloudflare inputs shown, WorkBuddy hidden.
+    const providerSelect = findField(/Share Service|分享服务/)?.querySelector<HTMLSelectElement>('select')
+    expect(providerSelect).toBeTruthy()
+    expect(providerSelect?.value).toBe('cloudflare')
+    expect(findField(/Service Base URL|服务基础 URL/)).toBeTruthy()
+    expect(findField(/WorkBuddy Service URL|WorkBuddy 服务地址/)).toBeUndefined()
+
+    // Switch to WorkBuddy: WorkBuddy inputs + hint appear, Cloudflare inputs hide.
+    providerSelect!.value = 'workbuddy'
+    providerSelect!.dispatchEvent(new Event('change', { bubbles: true }))
+    await settle()
+
+    expect(getPluginScopedAll('share')['share.provider']).toBe('workbuddy')
+    expect(findField(/Service Base URL|服务基础 URL/)).toBeUndefined()
+    const wbUrlInput = findField(/WorkBuddy Service URL|WorkBuddy 服务地址/)?.querySelector<HTMLInputElement>('input[type="text"]')
+    const wbKeyInput = findField(/WorkBuddy API Key/)?.querySelector<HTMLInputElement>('input[type="password"]')
+    expect(wbUrlInput).toBeTruthy()
+    expect(wbKeyInput).toBeTruthy()
+    expect(document.querySelectorAll('.plugin-field-hint').length).toBeGreaterThan(0)
+
+    wbUrlInput!.value = 'https://share.mybrand.cn'
+    wbUrlInput!.dispatchEvent(new Event('change', { bubbles: true }))
+    wbKeyInput!.value = 'wb-secret'
+    wbKeyInput!.dispatchEvent(new Event('change', { bubbles: true }))
+    await settle()
+
+    const saved = getPluginScopedAll('share')
+    expect(saved['share.workbuddyBaseUrl']).toBe('https://share.mybrand.cn')
+    expect(saved['share.workbuddyApiKey']).toBe('wb-secret')
+    // Existing Cloudflare credentials remain untouched.
+    expect(saved['share.baseUrl']).toBe('https://cf.example.com')
+    expect(saved['share.apiKey']).toBe('cf-secret')
+  })
 })
 
 describe('SettingsDialog — plugin number fields', () => {

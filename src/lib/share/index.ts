@@ -11,16 +11,23 @@ import { isUnder } from '../sotvault-logic'
 import { unpublish } from './unpublish'
 import { copyShareLink } from './copy-link'
 import { uploadImage } from './upload-image'
-import { ShareError } from './types'
+import { listConfiguredShareServices, resolveShareService } from './config'
+import { ShareError, type ShareProvider } from './types'
 import { t } from '../i18n/store.svelte'
 import type { Messages } from '../i18n/en'
 
-export function getShareConfig(): { baseUrl: string; defaultExpiry: 'never'|'7d'|'30d'|'90d'; slugRandomSuffix: boolean; useCurrentTheme: boolean } | null {
-  const baseUrl = getPluginScopedKey('share.baseUrl') as string | undefined
-  const apiKey = getPluginScopedKey('share.apiKey') as string | undefined
-  if (!baseUrl || !apiKey) return null
+export function getShareConfig(): {
+  provider: ShareProvider
+  baseUrl: string
+  defaultExpiry: 'never'|'7d'|'30d'|'90d'
+  slugRandomSuffix: boolean
+  useCurrentTheme: boolean
+} | null {
+  const svc = resolveShareService()
+  if (!svc) return null
   return {
-    baseUrl: baseUrl.replace(/\/+$/, ''),
+    provider: svc.provider,
+    baseUrl: svc.baseUrl,
     defaultExpiry: (getPluginScopedKey('share.defaultExpiry') as any) ?? 'never',
     slugRandomSuffix: (getPluginScopedKey('share.slugRandomSuffix') as boolean | undefined) ?? true,
     useCurrentTheme: (getPluginScopedKey('share.useCurrentTheme') as boolean | undefined) ?? true,
@@ -94,7 +101,7 @@ export async function sharePublishCurrent(): Promise<void> {
     if (tab.kind === 'image') {
       const { url, isUpdate } = await uploadImage({
         path: tab.filePath, filename: tab.title,
-        baseUrl: cfg.baseUrl, defaultExpiry: cfg.defaultExpiry,
+        baseUrl: cfg.baseUrl, provider: cfg.provider, defaultExpiry: cfg.defaultExpiry,
       })
       pushToast({
         level: 'success',
@@ -123,12 +130,17 @@ export async function sharePublishCurrent(): Promise<void> {
     const themeId = cfg.useCurrentTheme ? computeActiveThemeId(settings.theme, systemDark) : 'default'
     // bakeShareHtml throws ShareError('too_large') itself when input/output
     // exceeds 25 MB — the catch below localizes it.
-    const html = await bakeShareHtml(tab, themeId)
+    // On WorkBuddy, point the fallback og:image to the user's own domain so
+    // WeChat link cards can fetch the thumbnail reliably without GitHub access.
+    const html = cfg.provider === 'workbuddy'
+      ? await bakeShareHtml(tab, themeId, { imageUrl: `${cfg.baseUrl}/assets/og-default.png` })
+      : await bakeShareHtml(tab, themeId)
     if (!html) return reportError(new ShareError('empty_content'), t('share.action.share'))
 
     const { url, isUpdate } = await publishHtml({
       path: tab.filePath, filename: tab.title, html,
       baseUrl: cfg.baseUrl,
+      provider: cfg.provider,
       defaultExpiry: cfg.defaultExpiry,
       slugRandomSuffix: cfg.slugRandomSuffix,
       src,
@@ -156,10 +168,11 @@ export async function shareUnpublishCurrent(): Promise<void> {
     return reportError(new ShareError('unsupported'), t('share.action.unpublish'))
   }
   const cfg = getShareConfig()
+  const fallback = cfg ? null : listConfiguredShareServices()[0] ?? null
   // A deleted config with a lingering record must surface, not silently no-op.
-  if (!cfg) return reportError(new ShareError('not_configured'), t('share.action.unpublish'))
+  if (!cfg && !fallback) return reportError(new ShareError('not_configured'), t('share.action.unpublish'))
   try {
-    await unpublish({ path: tab.filePath, baseUrl: cfg.baseUrl })
+    await unpublish({ path: tab.filePath, baseUrl: cfg?.baseUrl ?? fallback!.baseUrl })
     pushToast({ level: 'success', message: t('share.unpublished') })
   } catch (e) { reportError(e, t('share.action.unpublish')) }
 }

@@ -2,12 +2,13 @@ import { exists, mkdir, readDir, readTextFile, writeTextFile } from '@tauri-apps
 import { createAnalyticsStore, type Fs } from './store.svelte'
 import { assembleRows, type AssembleDeps, type InsightRow } from './dashboard.svelte'
 import { DEFAULT_WEIGHTS } from './value'
-import { fetchAudienceStatsAll, fetchAudienceSessions, type AudienceSession } from './audience'
+import { fetchAudienceStatsAll, fetchAudienceSessions, type AudienceSession, type AudienceStats } from './audience'
 import { localTzOffsetMinutes } from './model'
 import { renderDailyReport } from './report'
-import { getDeviceId, getPluginScopedKey } from '../settings.svelte'
+import { getDeviceId } from '../settings.svelte'
 import { sotvaultStore } from '../sotvault.svelte'
 import { getRecord } from '../share/records'
+import { listConfiguredShareServices } from '../share/config'
 import { basename } from '../fs'
 
 const fs: Fs = {
@@ -20,18 +21,39 @@ const fs: Fs = {
 
 const trimSlash = (s: string) => s.replace(/\/+$/, '')
 
+function mergeAudienceStats(target: AudienceStats | undefined, incoming: AudienceStats): AudienceStats {
+  if (!target) {
+    return {
+      total_ms: incoming.total_ms,
+      unique_readers: incoming.unique_readers,
+      days: { ...incoming.days },
+      ...(incoming.src ? { src: incoming.src } : {}),
+    }
+  }
+  const days: Record<string, number> = { ...target.days }
+  for (const [day, ms] of Object.entries(incoming.days)) {
+    days[day] = (days[day] ?? 0) + ms
+  }
+  return {
+    total_ms: target.total_ms + incoming.total_ms,
+    unique_readers: target.unique_readers + incoming.unique_readers,
+    days,
+    ...(target.src ?? incoming.src ? { src: target.src ?? incoming.src } : {}),
+  }
+}
+
 /**
  * Build the dashboard/report data dependencies (owner analytics from the Vault +
- * audience stats from the Worker, joined via share records). Shared by the
- * in-app Insights window and the `notemd reading-insights report` CLI so the CLI
- * gets the SAME online (audience) data — the API key comes from the loaded
- * settings, and ALL audience data is fetched by date in one `/a/stats-all`
- * request (no slug list needed; share records only map slugs back to paths).
+ * audience stats from configured share service(s), joined via share records).
+ * Shared by the in-app Insights window and the `notemd reading-insights report`
+ * CLI so the CLI gets the SAME online (audience) data — ALL audience data is
+ * fetched by date in one `/a/stats-all` request per configured service.
  */
 export function buildDashboardDeps(vaultOverride?: string | null): AssembleDeps {
   const vaultRoot = vaultOverride ?? sotvaultStore.vaultRoot
-  const baseUrl = (getPluginScopedKey('share.baseUrl') as string | undefined) ?? ''
-  const apiKey = (getPluginScopedKey('share.apiKey') as string | undefined) ?? ''
+  const services = listConfiguredShareServices()
+  const primaryBaseUrl = services[0]?.baseUrl ?? ''
+  const slugBaseUrl = new Map<string, string>()
   return {
     readDevices: () =>
       createAnalyticsStore({
@@ -55,7 +77,23 @@ export function buildDashboardDeps(vaultOverride?: string | null): AssembleDeps 
         url: (rec && 'url' in rec ? rec.url : null) ?? null,
       }
     },
-    fetchAudienceAll: (from, to) => fetchAudienceStatsAll(baseUrl, apiKey, from, to),
+    fetchAudienceAll: async (from, to) => {
+      if (services.length === 0) return {}
+      const results = await Promise.all(
+        services.map(async (svc) => ({
+          baseUrl: svc.baseUrl,
+          stats: await fetchAudienceStatsAll(svc.baseUrl, svc.apiKey, from, to),
+        })),
+      )
+      const merged: Record<string, AudienceStats> = {}
+      for (const { baseUrl, stats } of results) {
+        for (const [slug, stat] of Object.entries(stats)) {
+          if (!slugBaseUrl.has(slug)) slugBaseUrl.set(slug, baseUrl)
+          merged[slug] = mergeAudienceStats(merged[slug], stat)
+        }
+      }
+      return merged
+    },
     resolveSrc: (src) => {
       // Absolute path (file outside the vault) → device-local abs: key, as-is.
       if (src.startsWith('/')) return { docKey: `abs:${src}`, path: src, label: basename(src) }
@@ -63,15 +101,18 @@ export function buildDashboardDeps(vaultOverride?: string | null): AssembleDeps 
       const path = vaultRoot ? trimSlash(vaultRoot) + '/' + src : null
       return { docKey: `rel:${src}`, path, label: basename(src) }
     },
-    // Audience-only shares carry no local record; the public URL is baseUrl/slug.
-    resolveSlugUrl: (slug) => (baseUrl ? `${trimSlash(baseUrl)}/${slug}` : null),
+    // Audience-only shares carry no local record; prefer the service that returned the slug.
+    resolveSlugUrl: (slug) => {
+      const base = slugBaseUrl.get(slug) ?? primaryBaseUrl
+      return base ? `${trimSlash(base)}/${slug}` : null
+    },
     weights: DEFAULT_WEIGHTS,
   }
 }
 
 /**
  * Lazily fetch and merge the audience reading intervals for a row's share slugs
- * (called when a dashboard row is expanded). Uses the loaded share API key.
+ * (called when a dashboard row is expanded). Uses configured share service(s).
  * Fail-soft: slugs that error contribute nothing. Result is sorted by start.
  */
 export async function fetchRowAudienceSessions(
@@ -79,10 +120,13 @@ export async function fetchRowAudienceSessions(
   fromDay: string,
   toDay: string,
 ): Promise<AudienceSession[]> {
-  const baseUrl = (getPluginScopedKey('share.baseUrl') as string | undefined) ?? ''
-  const apiKey = (getPluginScopedKey('share.apiKey') as string | undefined) ?? ''
-  if (!baseUrl || !apiKey || slugs.length === 0) return []
-  const lists = await Promise.all(slugs.map((slug) => fetchAudienceSessions(baseUrl, apiKey, slug, fromDay, toDay)))
+  const services = listConfiguredShareServices()
+  if (services.length === 0 || slugs.length === 0) return []
+  const lists = await Promise.all(
+    services.flatMap((svc) =>
+      slugs.map((slug) => fetchAudienceSessions(svc.baseUrl, svc.apiKey, slug, fromDay, toDay)),
+    ),
+  )
   return lists.flat().sort((a, b) => a.start - b.start)
 }
 

@@ -91,4 +91,32 @@ describe('client', () => {
     mockFetch({ status: 403 })
     await expect(del('/x', { edit_token: 't' })).rejects.toMatchObject({ kind: 'forbidden' })
   })
+
+  it('uses workbuddy credentials when provider is workbuddy', async () => {
+    _setSettingsForTests({
+      provider: 'workbuddy',
+      baseUrl: 'https://cf.example.com',
+      apiKey: 'cf-key',
+      workbuddyBaseUrl: 'https://wb.example.com/',
+      workbuddyApiKey: 'wb-key',
+    })
+    mockFetch({ status: 200, body: { ok: true } })
+    await post('/publish', { slug: 'a' })
+    const call = (globalThis.fetch as any).mock.calls[0]
+    expect(call[0]).toBe('https://wb.example.com/publish')
+    expect(call[1].headers.authorization).toBe('Bearer wb-key')
+  })
+
+  it('allows explicit target override on del for cross-provider revoke', async () => {
+    _setSettingsForTests({
+      provider: 'workbuddy',
+      workbuddyBaseUrl: 'https://wb.example.com',
+      workbuddyApiKey: 'wb-key',
+    })
+    mockFetch({ status: 200 })
+    await del('/old-slug', { edit_token: 'tok' }, { baseUrl: 'https://cf.example.com/', apiKey: 'cf-key' })
+    const call = (globalThis.fetch as any).mock.calls[0]
+    expect(call[0]).toBe('https://cf.example.com/old-slug')
+    expect(call[1].headers.authorization).toBe('Bearer cf-key')
+  })
 })

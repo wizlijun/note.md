@@ -1,13 +1,15 @@
 import { post } from './client'
+import { isUrlOnBase } from './config'
 import { generateSlug } from './slug'
 import { getRecord, putRecord } from './records'
-import { ShareError, type HtmlShareRecord } from './types'
+import { ShareError, type HtmlShareRecord, type ShareProvider } from './types'
 
 export interface PublishHtmlInput {
   path: string
   filename: string
   html: string
   baseUrl: string
+  provider?: ShareProvider
   defaultExpiry: 'never' | '7d' | '30d' | '90d'
   slugRandomSuffix: boolean
   /** Path of the source md relative to the vault root (e.g. `notes/foo.md`),
@@ -50,7 +52,8 @@ export async function publishHtml(input: PublishHtmlInput): Promise<PublishHtmlR
   const prevRaw = getRecord(input.path)
   const prev: HtmlShareRecord | undefined =
     prevRaw && prevRaw.kind !== 'image' ? (prevRaw as HtmlShareRecord) : undefined
-  const isUpdate = !!prev && !!prev.slug && !!prev.edit_token
+  const sameService = !!prev && isUrlOnBase(prev.url, input.baseUrl)
+  const isUpdate = sameService && !!prev.slug && !!prev.edit_token
   const slug = isUpdate ? prev!.slug : generateSlug(input.filename, input.html, input.slugRandomSuffix)
   const editToken = isUpdate ? prev!.edit_token : generateEditToken()
   const expiresInSeconds = EXPIRY_TO_SECONDS[input.defaultExpiry] ?? null
@@ -89,10 +92,11 @@ export async function publishHtml(input: PublishHtmlInput): Promise<PublishHtmlR
     ? null
     : new Date(Date.now() + expiresInSeconds * 1000).toISOString()
   await putRecord(input.path, {
+    ...(input.provider ? { provider: input.provider } : {}),
     slug: currentSlug,
     edit_token: editToken,
     url: shareUrl,
-    created_at: prev?.created_at ?? now,
+    created_at: isUpdate ? (prev?.created_at ?? now) : now,
     expires_at: expiresAt,
     filename: input.filename,
   })

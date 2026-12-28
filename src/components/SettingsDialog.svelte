@@ -7,7 +7,7 @@
   import { modalFocus } from '../lib/ui/modal-focus'
   import { i18n, setLocale, availableLocales, t, type Locale } from '../lib/i18n/store.svelte'
   import type { Messages } from '../lib/i18n/en'
-  import { pluginTabLabel, pluginFieldLabel } from '../lib/plugins/plugin-i18n'
+  import { pluginTabLabel, pluginFieldLabel, pluginOptionLabel, pluginFieldHint } from '../lib/plugins/plugin-i18n'
   import {
     updater as updaterState, runCheck as updaterRunCheck, setCheckOnStartup,
     downloadAndInstall as updaterDownloadAndInstall, restartApp as updaterRestart,
@@ -20,7 +20,7 @@
   import { platform } from '../lib/platform.svelte'
   import { collectSettingsTabs, type SettingsTab } from '../lib/plugins/settings-registry'
   import { coreShareSettingsTab } from '../lib/share/settings-tab'
-  import type { PluginManifest } from '../lib/plugins/types'
+  import type { PluginManifest, SettingsField } from '../lib/plugins/types'
   import { isPluginActive } from '../lib/plugins/registry'
   import { outlineShortcuts, setShortcutOverride } from '../lib/outline/gate.svelte'
   import { outlineDirs, setOutlineDir } from '../lib/outline/dirs.svelte'
@@ -1008,6 +1008,18 @@
     } catch (e) {
       pushToast({ level: 'error', message: t('search.index.viewLogsFailed', { error: String(e) }), detail: String(e) })
     }
+  }
+
+  function isPluginFieldVisible(ptab: SettingsTab, field: SettingsField): boolean {
+    const cond = field.visibleWhen
+    if (!cond) return true
+    const depLocalKey = cond.key.startsWith(`${ptab.pluginId}.`)
+      ? cond.key.slice(ptab.pluginId.length + 1)
+      : cond.key
+    const depField = ptab.schema.find((f) => f.key === cond.key)
+    const fallback = depField && 'default' in depField ? depField.default : undefined
+    const current = pluginValues[ptab.pluginId]?.[depLocalKey] ?? fallback
+    return String(current ?? '') === cond.equals
   }
 
   async function savePluginField(pluginId: string, key: string, value: unknown) {
@@ -2315,44 +2327,50 @@
           {#if selectedTab === ptab.pluginId}
             <div class="plugin-settings">
               {#each ptab.schema as field (field.key)}
-                {@const localKey = field.key.slice(ptab.pluginId.length + 1)}
-                <label class="plugin-field">
-                  <span class="lbl">{pluginFieldLabel(ptab.manifest, field.key, field.label)}</span>
-                  {#if field.type === 'string'}
-                    <input type="text"
-                      value={(pluginValues[ptab.pluginId]?.[localKey] as string) ?? field.default ?? ''}
-                      placeholder={field.placeholder ?? ''}
-                      onchange={(e) => savePluginField(ptab.pluginId, localKey, (e.currentTarget as HTMLInputElement).value)} />
-                  {:else if field.type === 'secret'}
-                    <input type="password"
-                      value={(pluginValues[ptab.pluginId]?.[localKey] as string) ?? ''}
-                      onchange={(e) => savePluginField(ptab.pluginId, localKey, (e.currentTarget as HTMLInputElement).value)} />
-                  {:else if field.type === 'select'}
-                    <select
-                      value={(pluginValues[ptab.pluginId]?.[localKey] as string) ?? field.default ?? ''}
-                      onchange={(e) => savePluginField(ptab.pluginId, localKey, (e.currentTarget as HTMLSelectElement).value)}>
-                      {#each field.options as opt}
-                        <option value={opt}>{opt}</option>
-                      {/each}
-                    </select>
-                  {:else if field.type === 'boolean'}
-                    <input type="checkbox"
-                      checked={(pluginValues[ptab.pluginId]?.[localKey] as boolean) ?? field.default ?? false}
-                      onchange={(e) => savePluginField(ptab.pluginId, localKey, (e.currentTarget as HTMLInputElement).checked)} />
-                  {:else if field.type === 'number'}
-                    <input type="number"
-                      value={(pluginValues[ptab.pluginId]?.[localKey] as number) ?? field.default ?? ''}
-                      min={field.min}
-                      max={field.max}
-                      step={field.step}
-                      onchange={(e) => savePluginNumberField(ptab.pluginId, localKey, e.currentTarget as HTMLInputElement)} />
+                {#if isPluginFieldVisible(ptab, field)}
+                  {@const localKey = field.key.slice(ptab.pluginId.length + 1)}
+                  {@const hint = pluginFieldHint(ptab.manifest, field.key, field.hint)}
+                  <label class="plugin-field">
+                    <span class="lbl">{pluginFieldLabel(ptab.manifest, field.key, field.label)}</span>
+                    {#if field.type === 'string'}
+                      <input type="text"
+                        value={(pluginValues[ptab.pluginId]?.[localKey] as string) ?? field.default ?? ''}
+                        placeholder={field.placeholder ?? ''}
+                        onchange={(e) => savePluginField(ptab.pluginId, localKey, (e.currentTarget as HTMLInputElement).value)} />
+                    {:else if field.type === 'secret'}
+                      <input type="password"
+                        value={(pluginValues[ptab.pluginId]?.[localKey] as string) ?? ''}
+                        onchange={(e) => savePluginField(ptab.pluginId, localKey, (e.currentTarget as HTMLInputElement).value)} />
+                    {:else if field.type === 'select'}
+                      <select
+                        value={(pluginValues[ptab.pluginId]?.[localKey] as string) ?? field.default ?? ''}
+                        onchange={(e) => savePluginField(ptab.pluginId, localKey, (e.currentTarget as HTMLSelectElement).value)}>
+                        {#each field.options as opt}
+                          <option value={opt}>{pluginOptionLabel(ptab.manifest, field.key, opt)}</option>
+                        {/each}
+                      </select>
+                    {:else if field.type === 'boolean'}
+                      <input type="checkbox"
+                        checked={(pluginValues[ptab.pluginId]?.[localKey] as boolean) ?? field.default ?? false}
+                        onchange={(e) => savePluginField(ptab.pluginId, localKey, (e.currentTarget as HTMLInputElement).checked)} />
+                    {:else if field.type === 'number'}
+                      <input type="number"
+                        value={(pluginValues[ptab.pluginId]?.[localKey] as number) ?? field.default ?? ''}
+                        min={field.min}
+                        max={field.max}
+                        step={field.step}
+                        onchange={(e) => savePluginNumberField(ptab.pluginId, localKey, e.currentTarget as HTMLInputElement)} />
+                    {/if}
+                  </label>
+                  {#if hint}
+                    <p class="desc plugin-field-hint">{hint}</p>
                   {/if}
-                </label>
-                {#if pluginSaveErrors[field.key]}
-                  <div class="field-save-error" role="alert">
-                    <p class="result fail">{pluginSaveErrors[field.key]}</p>
-                    <button onclick={() => savePluginField(ptab.pluginId, localKey, pluginValues[ptab.pluginId]?.[localKey])}>{t('vaultSync.save')}</button>
-                  </div>
+                  {#if pluginSaveErrors[field.key]}
+                    <div class="field-save-error" role="alert">
+                      <p class="result fail">{pluginSaveErrors[field.key]}</p>
+                      <button onclick={() => savePluginField(ptab.pluginId, localKey, pluginValues[ptab.pluginId]?.[localKey])}>{t('vaultSync.save')}</button>
+                    </div>
+                  {/if}
                 {/if}
               {/each}
             </div>
@@ -2591,6 +2609,7 @@
   .plugin-settings { display: flex; flex-direction: column; gap: 12px; padding: 4px 0; }
   .plugin-field { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; font-size: 13px; min-width: 0; }
   .plugin-field .lbl { width: 160px; flex-shrink: 0; }
+  .plugin-field-hint { margin: -6px 0 0 172px; }
   .plugin-field input[type="text"],
   .plugin-field input[type="password"],
   .plugin-field input[type="number"],
@@ -2669,6 +2688,7 @@
     .tab-strip button { min-width: 0; }
     .settings-content { padding: 18px 16px; }
     .row .lbl, .plugin-field .lbl, .field-row label { width: 100%; flex-basis: 100%; }
+    .plugin-field-hint { margin-left: 0; }
     .actions { padding: 12px 16px; }
   }
   @media (max-height: 440px) and (max-width: 560px) {

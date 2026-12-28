@@ -73,4 +73,21 @@ describe('uploadImage', () => {
     const r = await uploadImage({ path: '/foo.png', filename: 'foo.png', baseUrl: 'https://w', defaultExpiry: 'never' })
     expect(r.url).toContain('NEW.png')
   })
+
+  it('does not delete prior image or mark as update when switching to another provider', async () => {
+    ;(records as any)._put('/foo.png', {
+      kind: 'image', provider: 'cloudflare', id: 'OLD', ext: 'png', edit_token: 'oldtok',
+      url: 'https://cf.example.com/f/OLD.png', created_at: 't', expires_at: null, filename: 'foo.png', size_bytes: 1,
+    })
+    ;(postBytes as any).mockResolvedValue({
+      id: 'WB1', ext: 'png', url: 'https://wb.example.com/f/WB1.png', expires_at: null, size_bytes: 4,
+    })
+    const r = await uploadImage({
+      path: '/foo.png', filename: 'foo.png',
+      baseUrl: 'https://wb.example.com', provider: 'workbuddy', defaultExpiry: 'never',
+    })
+    expect(r.isUpdate).toBe(false)
+    expect(del).not.toHaveBeenCalled()
+    expect((records.getRecord('/foo.png') as ImageShareRecord | undefined)?.provider).toBe('workbuddy')
+  })
 })

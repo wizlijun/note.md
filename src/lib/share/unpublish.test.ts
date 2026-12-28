@@ -66,4 +66,24 @@ describe('unpublish', () => {
       .rejects.toMatchObject({ kind: 'forbidden' })
     expect(records.deleteRecord).not.toHaveBeenCalled()
   })
+
+  it('passes explicit target when revoking a record from another provider', async () => {
+    ;(records as any)._put('/foo.md', {
+      provider: 'cloudflare',
+      slug: 'old-s', edit_token: 'tok', url: 'https://cf.example.com/old-s',
+      created_at: 't', expires_at: null, filename: 'foo.md',
+    })
+    ;(del as any).mockResolvedValue({ ok: true })
+    await unpublish({
+      path: '/foo.md',
+      baseUrl: 'https://wb.example.com',
+      target: { baseUrl: 'https://cf.example.com', apiKey: 'cf-key' },
+    })
+    expect(del).toHaveBeenCalledWith(
+      '/old-s',
+      { edit_token: 'tok' },
+      { baseUrl: 'https://cf.example.com', apiKey: 'cf-key' },
+    )
+    expect(records.deleteRecord).toHaveBeenCalledWith('/foo.md')
+  })
 })

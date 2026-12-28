@@ -321,7 +321,11 @@ ${themedStyleHead(themeCss)}
  * Throws `ShareError('too_large')` (byte count in `detail`) if the input or
  * the result exceeds 25 MB.
  */
-export async function bakeShareHtml(tab: Tab, themeId: string = 'default'): Promise<string> {
+export async function bakeShareHtml(
+  tab: Tab,
+  themeId: string = 'default',
+  opts?: { imageUrl?: string },
+): Promise<string> {
   // Guard raw content size before running the rendering pipeline to avoid
   // stack overflows in the markdown parser on pathologically large inputs.
   const rawBytes = new TextEncoder().encode(tab.currentContent).byteLength
@@ -355,7 +359,7 @@ export async function bakeShareHtml(tab: Tab, themeId: string = 'default'): Prom
 <head>
 <meta charset="utf-8">
 ${viewportMetaTag()}
-${metadataBlock({ title: pageTitle, description, filename })}
+${metadataBlock({ title: pageTitle, description, filename, imageUrl: opts?.imageUrl })}
 ${tab.kind === 'markdown' ? okfMetaBlock(tab.currentContent) : ''}
 ${themedStyleHead(themeCss)}
 <style>${FRONTMATTER_CSS}</style>

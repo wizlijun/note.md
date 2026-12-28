@@ -1,12 +1,14 @@
 import { readFile } from '@tauri-apps/plugin-fs'
 import { postBytes, del } from './client'
+import { isUrlOnBase } from './config'
 import { getRecord, putRecord } from './records'
-import { ShareError, type ImageShareRecord } from './types'
+import { ShareError, type ImageShareRecord, type ShareProvider } from './types'
 
 export interface UploadImageInput {
   path: string
   filename: string
   baseUrl: string
+  provider?: ShareProvider
   defaultExpiry: 'never' | '7d' | '30d' | '90d'
 }
 export interface UploadImageResult {
@@ -49,9 +51,9 @@ export async function uploadImage(input: UploadImageInput): Promise<UploadImageR
   const expiresAt = resp.expires_at ?? null
   const sizeBytes = typeof resp.size_bytes === 'number' ? resp.size_bytes : bytes.byteLength
 
-  // Best-effort delete of prior image
+  // Best-effort delete of prior image only when updating on the same share service.
   const prev = getRecord(input.path) as ImageShareRecord | undefined
-  const isUpdate = !!prev && prev.kind === 'image'
+  const isUpdate = !!prev && prev.kind === 'image' && isUrlOnBase(prev.url, input.baseUrl)
   if (isUpdate && prev.id && prev.ext && prev.edit_token) {
     try { await del(`/f/${prev.id}.${prev.ext}`, { edit_token: prev.edit_token }) }
     catch { /* swallow */ }
@@ -59,6 +61,7 @@ export async function uploadImage(input: UploadImageInput): Promise<UploadImageR
 
   await putRecord(input.path, {
     kind: 'image',
+    ...(input.provider ? { provider: input.provider } : {}),
     id, ext: respExt, edit_token: editToken, url,
     created_at: new Date().toISOString(),
     expires_at: expiresAt,

@@ -21,8 +21,17 @@ export class ShareError extends Error {
   }
 }
 
+export type ShareProvider = 'cloudflare' | 'workbuddy'
+
+export interface ShareServiceTarget {
+  provider: ShareProvider
+  baseUrl: string
+  apiKey: string
+}
+
 export interface HtmlShareRecord {
   kind?: 'html'   // legacy records have no kind; treat absence as html
+  provider?: ShareProvider
   slug: string
   edit_token: string
   url: string
@@ -33,6 +42,7 @@ export interface HtmlShareRecord {
 
 export interface ImageShareRecord {
   kind: 'image'
+  provider?: ShareProvider
   id: string
   ext: string
   edit_token: string
@@ -46,8 +56,11 @@ export interface ImageShareRecord {
 export type ShareRecord = HtmlShareRecord | ImageShareRecord
 
 export interface ShareSettings {
+  provider?: ShareProvider
   baseUrl?: string
   apiKey?: string
+  workbuddyBaseUrl?: string
+  workbuddyApiKey?: string
   defaultExpiry?: 'never' | '7d' | '30d' | '90d'
   slugRandomSuffix?: boolean
 }

@@ -245,7 +245,9 @@ export async function runShareCli(payload: CliPayload, deps: ShareCliDeps): Prom
     if (fileKind === 'image') {
       const { url, isUpdate } = await uploadImage({
         path: file, filename: tab.title,
-        baseUrl: cfg.baseUrl, defaultExpiry: cfg.defaultExpiry,
+        baseUrl: cfg.baseUrl,
+        ...(cfg.provider ? { provider: cfg.provider } : {}),
+        defaultExpiry: cfg.defaultExpiry,
       })
       // slug not applicable for image shares (records use id/ext, not slug)
       if (payload.global.clipboard && !payload.global.json) await writeClipboard(url).catch(() => {})
@@ -284,7 +286,9 @@ export async function runShareCli(payload: CliPayload, deps: ShareCliDeps): Prom
       ? 'default' : computeActiveThemeId(settings.theme, systemDark())
     // bakeShareHtml throws ShareError('too_large') itself when input/output
     // exceeds 25 MB — the outer catch maps it to exit 4 / code 'too_large'.
-    const html = await bakeShareHtml(tab, themeId)
+    const html = cfg.provider === 'workbuddy'
+      ? await bakeShareHtml(tab, themeId, { imageUrl: `${cfg.baseUrl}/assets/og-default.png` })
+      : await bakeShareHtml(tab, themeId)
     if (!html) {
       await failShare('empty_content', 'empty_content')
       return
@@ -293,6 +297,7 @@ export async function runShareCli(payload: CliPayload, deps: ShareCliDeps): Prom
     const { url, slug, isUpdate } = await publishHtml({
       path: file, filename: tab.title, html,
       baseUrl: cfg.baseUrl,
+      ...(cfg.provider ? { provider: cfg.provider } : {}),
       defaultExpiry: cfg.defaultExpiry,
       slugRandomSuffix: cfg.slugRandomSuffix,
       src,

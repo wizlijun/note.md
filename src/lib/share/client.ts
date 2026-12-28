@@ -1,5 +1,7 @@
-import { ShareError, type ShareSettings } from './types'
-import { getPluginScopedKey } from '../settings.svelte'
+import { ShareError, type ShareServiceTarget, type ShareSettings } from './types'
+import { normalizeBaseUrl, normalizeShareProvider, resolveShareService } from './config'
+
+export type ShareRequestTarget = Pick<ShareServiceTarget, 'baseUrl' | 'apiKey'>
 
 let testSettings: ShareSettings | null = null
 
@@ -8,25 +10,34 @@ export function _setSettingsForTests(s: ShareSettings | null) {
   testSettings = s
 }
 
-function getSettings(): ShareSettings {
-  if (testSettings !== null) return testSettings
-  return {
-    baseUrl: getPluginScopedKey('share.baseUrl') as string | undefined,
-    apiKey: getPluginScopedKey('share.apiKey') as string | undefined,
-    defaultExpiry: getPluginScopedKey('share.defaultExpiry') as ShareSettings['defaultExpiry'],
-    slugRandomSuffix: getPluginScopedKey('share.slugRandomSuffix') as boolean | undefined,
+function resolveActiveTarget(): ShareRequestTarget | null {
+  if (testSettings !== null) {
+    const provider = normalizeShareProvider(testSettings.provider)
+    const rawBase = provider === 'workbuddy' ? testSettings.workbuddyBaseUrl : testSettings.baseUrl
+    const rawKey = provider === 'workbuddy' ? testSettings.workbuddyApiKey : testSettings.apiKey
+    const baseUrl = normalizeBaseUrl(rawBase)
+    const apiKey = typeof rawKey === 'string' ? rawKey.trim() : ''
+    if (!baseUrl || !apiKey) return null
+    return { baseUrl, apiKey }
   }
+  return resolveShareService()
 }
 
-function buildUrl(path: string): { url: string; apiKey: string } {
-  const cfg = getSettings()
-  if (!cfg.baseUrl || !cfg.apiKey) throw new ShareError('not_configured')
-  const base = cfg.baseUrl.replace(/\/+$/, '')
-  return { url: base + path, apiKey: cfg.apiKey }
+function buildUrl(path: string, target?: ShareRequestTarget): { url: string; apiKey: string } {
+  const cfg = target
+    ? { baseUrl: normalizeBaseUrl(target.baseUrl), apiKey: target.apiKey.trim() }
+    : resolveActiveTarget()
+  if (!cfg || !cfg.baseUrl || !cfg.apiKey) throw new ShareError('not_configured')
+  return { url: cfg.baseUrl + path, apiKey: cfg.apiKey }
 }
 
-async function call(method: 'POST' | 'DELETE', path: string, body?: unknown): Promise<any> {
-  const { url, apiKey } = buildUrl(path)
+async function call(
+  method: 'POST' | 'DELETE',
+  path: string,
+  body?: unknown,
+  target?: ShareRequestTarget,
+): Promise<any> {
+  const { url, apiKey } = buildUrl(path, target)
   let res: Response
   try {
     res = await fetch(url, {
@@ -53,8 +64,10 @@ async function call(method: 'POST' | 'DELETE', path: string, body?: unknown): Pr
   throw new ShareError('http', `HTTP ${res.status} ${res.statusText}`)
 }
 
-export const post = (path: string, body: unknown) => call('POST', path, body)
-export const del  = (path: string, body: unknown) => call('DELETE', path, body)
+export const post = (path: string, body: unknown, target?: ShareRequestTarget) =>
+  call('POST', path, body, target)
+export const del  = (path: string, body: unknown, target?: ShareRequestTarget) =>
+  call('DELETE', path, body, target)
 
 /** Raw POST for image upload (binary body, custom headers). */
 export async function postBytes(
@@ -62,8 +75,9 @@ export async function postBytes(
   bytes: ArrayBuffer | Uint8Array,
   contentType: string,
   extraHeaders: Record<string, string>,
+  target?: ShareRequestTarget,
 ): Promise<any> {
-  const { url, apiKey } = buildUrl(path)
+  const { url, apiKey } = buildUrl(path, target)
   let res: Response
   try {
     res = await fetch(url, {
