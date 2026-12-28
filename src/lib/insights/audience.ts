@@ -1,4 +1,5 @@
-import { buildShareUrl } from '../share/url'
+import { buildShareUrl, withApiKeyQuery } from '../share/url'
+import type { ShareProvider } from '../share/types'
 
 export interface AudienceStats {
   total_ms: number
@@ -26,6 +27,26 @@ export function dayRangeToEpoch(fromDay: string, toDay: string): { from: number;
   }
 }
 
+async function fetchAudienceWithAuth(
+  url: string,
+  apiKey: string,
+  provider: ShareProvider | undefined,
+  init: Omit<RequestInit, 'headers'> & { headers?: Record<string, string> } = {},
+): Promise<Response> {
+  const headers: Record<string, string> = {
+    ...(init.headers ?? {}),
+    Authorization: `Bearer ${apiKey}`,
+    ...(provider === 'workbuddy' ? { 'X-API-Key': apiKey } : {}),
+  }
+  const reqInit: RequestInit = { ...init, headers }
+  let res = await fetch(url, reqInit)
+  if (res.status === 401 && provider === 'workbuddy') {
+    const fallbackUrl = withApiKeyQuery(url, apiKey)
+    if (fallbackUrl !== url) res = await fetch(fallbackUrl, reqInit)
+  }
+  return res
+}
+
 /**
  * Fetch audience aggregates for one shared slug. Authenticated with the share
  * API key (the same key used to publish). Fail-soft: returns null on any error.
@@ -36,11 +57,12 @@ export async function fetchAudienceStats(
   slug: string,
   fromDay: string,
   toDay: string,
+  provider?: ShareProvider,
 ): Promise<AudienceStats | null> {
   try {
     const { from, to } = dayRangeToEpoch(fromDay, toDay)
     const url = buildShareUrl(baseUrl, `/a/stats?slug=${encodeURIComponent(slug)}&from=${from}&to=${to}`)
-    const res = await fetch(url, { headers: { Authorization: `Bearer ${apiKey}` } })
+    const res = await fetchAudienceWithAuth(url, apiKey, provider)
     if (!res.ok) return null
     return (await res.json()) as AudienceStats
   } catch {
@@ -60,14 +82,15 @@ export async function fetchAudienceStatsBatch(
   slugs: string[],
   fromDay: string,
   toDay: string,
+  provider?: ShareProvider,
 ): Promise<Record<string, AudienceStats>> {
   if (slugs.length === 0) return {}
   try {
     const { from, to } = dayRangeToEpoch(fromDay, toDay)
-    const res = await fetch(buildShareUrl(baseUrl, '/a/stats-batch'), {
+    const res = await fetchAudienceWithAuth(buildShareUrl(baseUrl, '/a/stats-batch'), apiKey, provider, {
       method: 'POST',
       cache: 'no-store',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ slugs, from, to }),
     })
     if (!res.ok) return {}
@@ -88,13 +111,16 @@ export async function fetchAudienceStatsAll(
   apiKey: string,
   fromDay: string,
   toDay: string,
+  provider?: ShareProvider,
 ): Promise<Record<string, AudienceStats>> {
   try {
     const { from, to } = dayRangeToEpoch(fromDay, toDay)
-    const res = await fetch(buildShareUrl(baseUrl, `/a/stats-all?from=${from}&to=${to}`), {
-      cache: 'no-store',
-      headers: { Authorization: `Bearer ${apiKey}` },
-    })
+    const res = await fetchAudienceWithAuth(
+      buildShareUrl(baseUrl, `/a/stats-all?from=${from}&to=${to}`),
+      apiKey,
+      provider,
+      { cache: 'no-store' },
+    )
     if (!res.ok) return {}
     return (await res.json()) as Record<string, AudienceStats>
   } catch {
@@ -113,11 +139,12 @@ export async function fetchAudienceSessions(
   slug: string,
   fromDay: string,
   toDay: string,
+  provider?: ShareProvider,
 ): Promise<AudienceSession[]> {
   try {
     const { from, to } = dayRangeToEpoch(fromDay, toDay)
     const url = buildShareUrl(baseUrl, `/a/sessions?slug=${encodeURIComponent(slug)}&from=${from}&to=${to}`)
-    const res = await fetch(url, { cache: 'no-store', headers: { Authorization: `Bearer ${apiKey}` } })
+    const res = await fetchAudienceWithAuth(url, apiKey, provider, { cache: 'no-store' })
     if (!res.ok) return []
     const body = (await res.json()) as { sessions?: AudienceSession[] }
     return Array.isArray(body.sessions) ? body.sessions : []

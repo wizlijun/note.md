@@ -79,6 +79,27 @@ export function applyBaseQueryToUrl(returnedUrl: string, baseUrl: string): strin
 }
 
 /**
+ * Append `api_key` as a query parameter onto a private API request URL.
+ * Used strictly as a fallback when a hosting gateway (such as
+ * `*.app.workbuddy.host`) strips the `Authorization` header on upstream calls.
+ * Never call this on public share URLs.
+ */
+export function withApiKeyQuery(requestUrl: string, apiKey: string): string {
+  const key = apiKey.trim()
+  if (!requestUrl || !key) return requestUrl
+  try {
+    const parsed = new URL(requestUrl)
+    if (!parsed.searchParams.has('api_key')) {
+      parsed.searchParams.set('api_key', key)
+    }
+    return parsed.toString()
+  } catch {
+    const sep = requestUrl.includes('?') ? '&' : '?'
+    return `${requestUrl}${sep}api_key=${encodeURIComponent(key)}`
+  }
+}
+
+/**
  * Whether `recordUrl` belongs to the service rooted at `baseUrl` (comparing
  * origin + path prefix, independent of trailing gateway query params like
  * `?sharecode=...`). Non-URL placeholders (legacy unit tests) return true.

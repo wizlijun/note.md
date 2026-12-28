@@ -1,8 +1,8 @@
 import { getPluginScopedKey } from '../settings.svelte'
 import type { ShareProvider, ShareServiceTarget } from './types'
-import { applyBaseQueryToUrl, buildShareUrl, isUrlOnBase, normalizeBaseUrl } from './url'
+import { applyBaseQueryToUrl, buildShareUrl, isUrlOnBase, normalizeBaseUrl, withApiKeyQuery } from './url'
 
-export { applyBaseQueryToUrl, buildShareUrl, isUrlOnBase, normalizeBaseUrl }
+export { applyBaseQueryToUrl, buildShareUrl, isUrlOnBase, normalizeBaseUrl, withApiKeyQuery }
 
 export type ShareKeyReader = (key: string) => unknown
 

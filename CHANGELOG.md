@@ -7,6 +7,8 @@ For the full commit history, see the git log.
 
 ## Unreleased
 
+- **Fixed `401 Unauthorized` when publishing to `*.app.workbuddy.host` share services.** WorkBuddy's hosted app gateway strips the standard `Authorization` request header before forwarding to the backend container; note.md now also sends `X-API-Key` on WorkBuddy private API requests and automatically retries once with `?api_key=...` on `401` (while keeping generated public document/image share links free of `api_key`). Note: the companion `Fcitx5 for Sumi` input method installer remains Apple Silicon-only on macOS.
+
 ## v6.1228.3 — 2026-12-28
 
 - **WorkBuddy share URLs with `?sharecode=...` now work end-to-end.** You can paste the full `https://<app>.app.workbuddy.host/?sharecode=...` URL directly into Preferences → Share → WorkBuddy Service URL; note.md preserves and propagates `sharecode` across publish/upload/revoke API calls, generated document and image links, WeChat `og:image` thumbnails, embedded reading-time beacons, Reading Insights queries, and Project Share endpoints. Note: the companion `Fcitx5 for Sumi` input method installer remains Apple Silicon-only on macOS.

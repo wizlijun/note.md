@@ -9,6 +9,7 @@ import {
   normalizeShareProvider,
   resolveServiceForUrl,
   resolveShareService,
+  withApiKeyQuery,
 } from './config'
 
 const reader = (bag: Record<string, unknown>) => (key: string) => bag[key]
@@ -155,5 +156,12 @@ describe('share/config', () => {
         wbRaw,
       ),
     ).toBe(false)
+
+    expect(
+      withApiKeyQuery(
+        'https://notemd-share.app.workbuddy.host/publish?sharecode=N5VHNMXMUI',
+        'nmd_secret',
+      ),
+    ).toBe('https://notemd-share.app.workbuddy.host/publish?sharecode=N5VHNMXMUI&api_key=nmd_secret')
   })
 })

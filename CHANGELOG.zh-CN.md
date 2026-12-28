@@ -6,6 +6,8 @@
 
 ## 未发布
 
+- **修复发布到 `*.app.workbuddy.host` 分享服务时返回 `401`（API Key 无效）的问题。** 由于 WorkBuddy 云端网关在转发请求时会剥离标准 `Authorization` 请求头，note.md 现会在 WorkBuddy 私有接口请求中同时附带 `X-API-Key` 头，并在收到 `401` 时自动携带 `?api_key=...` 重试一次（生成的公开文档与图片外链绝不包含 `api_key`）。说明：配套输入法 `Fcitx5 for Sumi` 安装包在 macOS 端目前仍仅支持 Apple Silicon。
+
 ## v6.1228.3 — 2026-12-28
 
 - **WorkBuddy 分享服务完整兼容带 `?sharecode=...` 的应用分享链接。** 在「偏好设置 → 分享 → WorkBuddy 服务地址」中可直接粘贴完整的 `https://<app>.app.workbuddy.host/?sharecode=...` 链接，note.md 会在发布、图片上传、撤销、生成的外链与图片地址、微信卡片 `og:image` 缩略图、阅读时长埋点、阅读洞察统计及项目分享全链路中自动保留并透传 `sharecode`，不再因缺少分享码被 WorkBuddy 网关拦截。说明：配套输入法 `Fcitx5 for Sumi` 安装包在 macOS 端目前仍仅支持 Apple Silicon。

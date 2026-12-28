@@ -2,7 +2,8 @@ import { invoke } from '@tauri-apps/api/core'
 import { Store } from '@tauri-apps/plugin-store'
 import { sha256Hex } from '../hash'
 import { generateSlug } from '../share/slug'
-import { buildShareUrl } from '../share/url'
+import { buildShareUrl, withApiKeyQuery } from '../share/url'
+import type { ShareProvider } from '../share/types'
 import { buildProjectBundle } from './bundle'
 import { buildHtmlProjectBundle } from './html-bundle'
 import { installedProjectEditorKit, type EditorKitDescriptor } from './editor-kit'
@@ -172,23 +173,41 @@ async function configuration() {
   const { resolveShareService } = await import('../share/config')
   const svc = resolveShareService(getPluginScopedKey)
   if (!svc) throw new Error('请先在设置中配置分享服务地址和 API Key')
-  const { baseUrl, apiKey } = svc
+  const { baseUrl, apiKey, provider } = svc
   const url = new URL(baseUrl)
   if (!['https:', 'http:'].includes(url.protocol) || url.username || url.password || url.hash) throw new Error('分享服务地址无效')
   const expiry = String(getPluginScopedKey('share.defaultExpiry') ?? '7d')
   const expiresInSeconds = expiry === 'never' ? null : ({ '7d': 7, '30d': 30, '90d': 90 }[expiry] ?? 7) * 86400
-  return { baseUrl, apiKey, expiresInSeconds }
+  return { baseUrl, apiKey, provider, expiresInSeconds }
 }
 
 function checkService(identity: ProjectIdentity | undefined, baseUrl: string): void {
   if (identity && identity.baseUrl !== baseUrl) throw new Error('该项目绑定了另一个分享服务。请恢复原服务设置后维护此分享')
 }
 
-async function ownerRequest(baseUrl: string, apiKey: string, path: string, method = 'GET', body?: unknown): Promise<any> {
-  const response = await fetch(buildShareUrl(baseUrl, path), {
-    method, headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
+async function ownerRequest(
+  baseUrl: string,
+  apiKey: string,
+  path: string,
+  method = 'GET',
+  body?: unknown,
+  provider?: ShareProvider,
+): Promise<any> {
+  const url = buildShareUrl(baseUrl, path)
+  const headers: Record<string, string> = {
+    Authorization: `Bearer ${apiKey}`,
+    'Content-Type': 'application/json',
+    ...(provider === 'workbuddy' ? { 'X-API-Key': apiKey } : {}),
+  }
+  const init: RequestInit = {
+    method, headers,
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-  })
+  }
+  let response = await fetch(url, init)
+  if (response.status === 401 && provider === 'workbuddy') {
+    const fallbackUrl = withApiKeyQuery(url, apiKey)
+    if (fallbackUrl !== url) response = await fetch(fallbackUrl, init)
+  }
   if (response.status === 404 && method === 'DELETE') return {}
   if (!response.ok) throw new ProjectServiceError(response.status, (await response.text()).slice(0, 300))
   if (response.status === 204) return {}
@@ -218,7 +237,7 @@ export async function publishProject(info: ProjectInfo, files: ProjectFile[], ti
     feedbackToken: crypto.randomUUID() + crypto.randomUUID(),
   }
   const path = `/project/${identity.slug}/upload/`
-  const request = (op: string, body: unknown) => ownerRequest(identity.baseUrl, cfg.apiKey, path + op, 'POST', body) as Promise<UploadReceipt>
+  const request = (op: string, body: unknown) => ownerRequest(identity.baseUrl, cfg.apiKey, path + op, 'POST', body, cfg.provider) as Promise<UploadReceipt>
   const status = async (): Promise<UploadReceipt | null> => {
     try { return await request('status', { edit_token: identity.edit_token }) } catch (error) {
       if (error instanceof ProjectServiceError && error.status === 404) return null
@@ -450,12 +469,14 @@ export async function pullProjectFeedback(project_id: string): Promise<LocalFeed
   let cursor: string | undefined
   do {
     const page: { items: { submissionId: string }[]; cursor?: string } = await ownerRequest(baseUrl, cfg.apiKey,
-      `/feedback?project_id=${encodeURIComponent(project_id)}` + (cursor ? '&cursor=' + encodeURIComponent(cursor) : ''))
+      `/feedback?project_id=${encodeURIComponent(project_id)}` + (cursor ? '&cursor=' + encodeURIComponent(cursor) : ''),
+      'GET', undefined, cfg.provider)
     for (const item of page.items) {
       if (!/^[a-zA-Z0-9_-]{1,128}$/.test(item.submissionId)) throw new Error('分享服务返回了无效反馈 ID')
       if (seen.has(item.submissionId)) continue
       const envelope: FeedbackEnvelope = await ownerRequest(baseUrl, cfg.apiKey,
-        `/feedback/${encodeURIComponent(project_id)}/${encodeURIComponent(item.submissionId)}`)
+        `/feedback/${encodeURIComponent(project_id)}/${encodeURIComponent(item.submissionId)}`,
+        'GET', undefined, cfg.provider)
       if (envelope.payload.project_id !== project_id || envelope.payload.submissionId !== item.submissionId) throw new Error('反馈身份与请求不一致')
       await projectCommand('feedback', { project_id, envelope })
       seen.add(item.submissionId)
@@ -507,7 +528,7 @@ async function sendReceipt(project_id: string, submissionId: string, inclusionSn
     const identity = (await projectIdentities())[project_id]
     if (!identity) throw new Error('missing identity')
     checkService(identity, cfg.baseUrl)
-    await ownerRequest(identity.baseUrl, cfg.apiKey, `/feedback/${encodeURIComponent(identity.slug)}/receipt/${encodeURIComponent(submissionId)}`, withdrawing ? 'DELETE' : 'PUT', withdrawing ? undefined : body)
+    await ownerRequest(identity.baseUrl, cfg.apiKey, `/feedback/${encodeURIComponent(identity.slug)}/receipt/${encodeURIComponent(submissionId)}`, withdrawing ? 'DELETE' : 'PUT', withdrawing ? undefined : body, cfg.provider)
   } catch {
     // Do not persist remote error text, which can contain credentials or receipt content.
     return saveReceipt(project_id, submissionId, { ...feedback.receipt!, state: withdrawing ? 'suppressed' : 'failed', last_error: withdrawing ? '回执撤回失败，请重试' : '回执发送失败，请重试' })
@@ -562,7 +583,7 @@ export async function stopProjectShare(project_id: string): Promise<void> {
     publicationId: staged?.publicationId ?? identity.publicationId,
     previousPublicationId: staged ? staged.previousPublicationId : identity.publicationId ?? null,
     ...(staged?.phase === 'entry' ? { entrySnapshotId: staged.snapshotId, legacySnapshotId: identity.publishedSnapshotId } : {}),
-  })
+  }, cfg.provider)
   // Orphaned owner credentials still allow revocation without inventing a binding.
   const local = await projectCommand<ProjectSummary[]>('projects', {})
   if (local.some(project => project.project_id === project_id)) await projectCommand('stopped', { project_id })

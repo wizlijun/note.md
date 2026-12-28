@@ -82,7 +82,7 @@ export function buildDashboardDeps(vaultOverride?: string | null): AssembleDeps 
       const results = await Promise.all(
         services.map(async (svc) => ({
           baseUrl: svc.baseUrl,
-          stats: await fetchAudienceStatsAll(svc.baseUrl, svc.apiKey, from, to),
+          stats: await fetchAudienceStatsAll(svc.baseUrl, svc.apiKey, from, to, svc.provider),
         })),
       )
       const merged: Record<string, AudienceStats> = {}
@@ -124,7 +124,7 @@ export async function fetchRowAudienceSessions(
   if (services.length === 0 || slugs.length === 0) return []
   const lists = await Promise.all(
     services.flatMap((svc) =>
-      slugs.map((slug) => fetchAudienceSessions(svc.baseUrl, svc.apiKey, slug, fromDay, toDay)),
+      slugs.map((slug) => fetchAudienceSessions(svc.baseUrl, svc.apiKey, slug, fromDay, toDay, svc.provider)),
     ),
   )
   return lists.flat().sort((a, b) => a.start - b.start)

@@ -1,7 +1,9 @@
-import { ShareError, type ShareServiceTarget, type ShareSettings } from './types'
-import { buildShareUrl, normalizeBaseUrl, normalizeShareProvider, resolveShareService } from './config'
+import { ShareError, type ShareProvider, type ShareServiceTarget, type ShareSettings } from './types'
+import { buildShareUrl, normalizeBaseUrl, normalizeShareProvider, resolveShareService, withApiKeyQuery } from './config'
 
-export type ShareRequestTarget = Pick<ShareServiceTarget, 'baseUrl' | 'apiKey'>
+export type ShareRequestTarget = Pick<ShareServiceTarget, 'baseUrl' | 'apiKey'> & {
+  provider?: ShareProvider
+}
 
 let testSettings: ShareSettings | null = null
 
@@ -10,7 +12,7 @@ export function _setSettingsForTests(s: ShareSettings | null) {
   testSettings = s
 }
 
-function resolveActiveTarget(): ShareRequestTarget | null {
+function resolveActiveTarget(): ShareServiceTarget | null {
   if (testSettings !== null) {
     const provider = normalizeShareProvider(testSettings.provider)
     const rawBase = provider === 'workbuddy' ? testSettings.workbuddyBaseUrl : testSettings.baseUrl
@@ -18,17 +20,57 @@ function resolveActiveTarget(): ShareRequestTarget | null {
     const baseUrl = normalizeBaseUrl(rawBase)
     const apiKey = typeof rawKey === 'string' ? rawKey.trim() : ''
     if (!baseUrl || !apiKey) return null
-    return { baseUrl, apiKey }
+    return { provider, baseUrl, apiKey }
   }
   return resolveShareService()
 }
 
-function buildUrl(path: string, target?: ShareRequestTarget): { url: string; apiKey: string } {
+function buildUrl(path: string, target?: ShareRequestTarget): { url: string; apiKey: string; provider: ShareProvider } {
   const cfg = target
-    ? { baseUrl: normalizeBaseUrl(target.baseUrl), apiKey: target.apiKey.trim() }
+    ? {
+        provider: target.provider ?? 'cloudflare',
+        baseUrl: normalizeBaseUrl(target.baseUrl),
+        apiKey: target.apiKey.trim(),
+      }
     : resolveActiveTarget()
   if (!cfg || !cfg.baseUrl || !cfg.apiKey) throw new ShareError('not_configured')
-  return { url: buildShareUrl(cfg.baseUrl, path), apiKey: cfg.apiKey }
+  return { url: buildShareUrl(cfg.baseUrl, path), apiKey: cfg.apiKey, provider: cfg.provider }
+}
+
+/**
+ * Send an authenticated request to the share service. For WorkBuddy, we also
+ * send `X-API-Key` alongside `Authorization: Bearer` (survives proxies that
+ * strip `Authorization`), and if the server still responds 401 (e.g.
+ * `*.app.workbuddy.host` stripped `Authorization` and the backend does not yet
+ * read `X-API-Key`), retry once with `?api_key=...` on the private API call.
+ */
+async function fetchWithAuth(
+  url: string,
+  apiKey: string,
+  provider: ShareProvider,
+  makeInit: (headers: Record<string, string>) => RequestInit,
+): Promise<Response> {
+  const baseHeaders: Record<string, string> = {
+    authorization: `Bearer ${apiKey}`,
+    ...(provider === 'workbuddy' ? { 'x-api-key': apiKey } : {}),
+  }
+  let res: Response
+  try {
+    res = await fetch(url, makeInit(baseHeaders))
+  } catch (e) {
+    throw new ShareError('network', e instanceof Error ? e.message : String(e))
+  }
+  if (res.status === 401 && provider === 'workbuddy') {
+    const fallbackUrl = withApiKeyQuery(url, apiKey)
+    if (fallbackUrl !== url) {
+      try {
+        res = await fetch(fallbackUrl, makeInit(baseHeaders))
+      } catch (e) {
+        throw new ShareError('network', e instanceof Error ? e.message : String(e))
+      }
+    }
+  }
+  return res
 }
 
 async function call(
@@ -37,20 +79,16 @@ async function call(
   body?: unknown,
   target?: ShareRequestTarget,
 ): Promise<any> {
-  const { url, apiKey } = buildUrl(path, target)
-  let res: Response
-  try {
-    res = await fetch(url, {
-      method,
-      headers: {
-        authorization: `Bearer ${apiKey}`,
-        'content-type': 'application/json',
-      },
-      body: body !== undefined ? JSON.stringify(body) : undefined,
-    })
-  } catch (e) {
-    throw new ShareError('network', e instanceof Error ? e.message : String(e))
-  }
+  const { url, apiKey, provider } = buildUrl(path, target)
+  const payload = body !== undefined ? JSON.stringify(body) : undefined
+  const res = await fetchWithAuth(url, apiKey, provider, (authHeaders) => ({
+    method,
+    headers: {
+      ...authHeaders,
+      'content-type': 'application/json',
+    },
+    body: payload,
+  }))
   if (res.ok) {
     try { return await res.json() } catch { return {} }
   }
@@ -77,21 +115,16 @@ export async function postBytes(
   extraHeaders: Record<string, string>,
   target?: ShareRequestTarget,
 ): Promise<any> {
-  const { url, apiKey } = buildUrl(path, target)
-  let res: Response
-  try {
-    res = await fetch(url, {
-      method: 'POST',
-      headers: {
-        authorization: `Bearer ${apiKey}`,
-        'content-type': contentType,
-        ...extraHeaders,
-      },
-      body: bytes as BodyInit,
-    })
-  } catch (e) {
-    throw new ShareError('network', e instanceof Error ? e.message : String(e))
-  }
+  const { url, apiKey, provider } = buildUrl(path, target)
+  const res = await fetchWithAuth(url, apiKey, provider, (authHeaders) => ({
+    method: 'POST',
+    headers: {
+      ...authHeaders,
+      'content-type': contentType,
+      ...extraHeaders,
+    },
+    body: bytes as BodyInit,
+  }))
   if (res.ok) {
     try { return await res.json() } catch (e) {
       throw new ShareError('parse', e instanceof Error ? e.message : String(e))

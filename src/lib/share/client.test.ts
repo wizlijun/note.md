@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
-import { post, del, _setSettingsForTests } from './client'
+import { post, del, postBytes, _setSettingsForTests } from './client'
 import { ShareError } from './types'
 
 const setCfg = (patch: Partial<{ baseUrl: string; apiKey: string }>) =>
@@ -131,5 +131,46 @@ describe('client', () => {
     const call = (globalThis.fetch as any).mock.calls[0]
     expect(call[0]).toBe('https://notemd-share.app.workbuddy.host/publish?sharecode=N5VHNMXMUI')
     expect(call[1].headers.authorization).toBe('Bearer wb-key')
+    expect(call[1].headers['x-api-key']).toBe('wb-key')
+    expect((globalThis.fetch as any).mock.calls).toHaveLength(1)
+  })
+
+  it('retries WorkBuddy POST and postBytes with ?api_key= when gateway strips Authorization (401)', async () => {
+    _setSettingsForTests({
+      provider: 'workbuddy',
+      workbuddyBaseUrl: 'https://notemd-share.app.workbuddy.host/?sharecode=N5VHNMXMUI',
+      workbuddyApiKey: 'wb-key',
+    })
+    globalThis.fetch = vi.fn().mockImplementation(async (url: string) => {
+      const ok = url.includes('api_key=wb-key')
+      return {
+        ok,
+        status: ok ? 200 : 401,
+        statusText: ok ? 'OK' : 'Unauthorized',
+        json: async () => (ok ? { ok: true, id: 'img1', ext: 'png' } : { error: 'unauthorized' }),
+      } as any
+    })
+
+    expect(await post('/publish', { slug: 's' })).toEqual({ ok: true, id: 'img1', ext: 'png' })
+    expect((globalThis.fetch as any).mock.calls.map((c: any[]) => c[0])).toEqual([
+      'https://notemd-share.app.workbuddy.host/publish?sharecode=N5VHNMXMUI',
+      'https://notemd-share.app.workbuddy.host/publish?sharecode=N5VHNMXMUI&api_key=wb-key',
+    ])
+
+    ;(globalThis.fetch as any).mockClear()
+    const uploaded = await postBytes('/upload', new Uint8Array([1, 2]), 'image/png', { 'X-Filename': 'a.png' })
+    expect(uploaded.id).toBe('img1')
+    expect((globalThis.fetch as any).mock.calls.map((c: any[]) => c[0])).toEqual([
+      'https://notemd-share.app.workbuddy.host/upload?sharecode=N5VHNMXMUI',
+      'https://notemd-share.app.workbuddy.host/upload?sharecode=N5VHNMXMUI&api_key=wb-key',
+    ])
+  })
+
+  it('never retries with ?api_key= or sends x-api-key for Cloudflare Worker', async () => {
+    setCfg({ baseUrl: 'https://cf.example.com', apiKey: 'cf-key' })
+    mockFetch({ status: 401 })
+    await expect(post('/publish', {})).rejects.toMatchObject({ kind: 'auth' })
+    expect((globalThis.fetch as any).mock.calls).toHaveLength(1)
+    expect((globalThis.fetch as any).mock.calls[0][1].headers['x-api-key']).toBeUndefined()
   })
 })

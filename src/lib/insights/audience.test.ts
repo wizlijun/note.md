@@ -89,4 +89,27 @@ describe('fetchAudienceStatsAll', () => {
     expect(calledUrl.split('?')).toHaveLength(2)
     expect(new URL(calledUrl).searchParams.get('sharecode')).toBe('N5VHNMXMUI')
   })
+  it('sends X-API-Key and falls back to ?api_key= on 401 for WorkBuddy', async () => {
+    const spy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const u = String(input)
+      if (u.includes('api_key=wb-key')) {
+        return new Response(JSON.stringify({ 'slug-wb': { total_ms: 9000, unique_readers: 1, days: {} } }), { status: 200 })
+      }
+      return new Response(JSON.stringify({ error: 'unauthorized' }), { status: 401 })
+    })
+    const out = await fetchAudienceStatsAll(
+      'https://notemd-share.app.workbuddy.host/?sharecode=N5VHNMXMUI',
+      'wb-key',
+      '2026-07-08',
+      '2026-07-08',
+      'workbuddy',
+    )
+    expect(out['slug-wb']?.total_ms).toBe(9000)
+    expect(spy).toHaveBeenCalledTimes(2)
+    expect((spy.mock.calls[0][1] as RequestInit).headers).toMatchObject({
+      Authorization: 'Bearer wb-key',
+      'X-API-Key': 'wb-key',
+    })
+    expect(new URL(String(spy.mock.calls[1][0])).searchParams.get('api_key')).toBe('wb-key')
+  })
 })
