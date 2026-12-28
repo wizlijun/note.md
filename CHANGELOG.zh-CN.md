@@ -6,6 +6,8 @@
 
 ## 未发布
 
+## v6.1228.3 — 2026-12-28
+
 - **WorkBuddy 分享服务完整兼容带 `?sharecode=...` 的应用分享链接。** 在「偏好设置 → 分享 → WorkBuddy 服务地址」中可直接粘贴完整的 `https://<app>.app.workbuddy.host/?sharecode=...` 链接，note.md 会在发布、图片上传、撤销、生成的外链与图片地址、微信卡片 `og:image` 缩略图、阅读时长埋点、阅读洞察统计及项目分享全链路中自动保留并透传 `sharecode`，不再因缺少分享码被 WorkBuddy 网关拦截。说明：配套输入法 `Fcitx5 for Sumi` 安装包在 macOS 端目前仍仅支持 Apple Silicon。
 
 ## v6.1228.2 — 2026-12-28
