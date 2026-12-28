@@ -7,6 +7,8 @@ For the full commit history, see the git log.
 
 ## Unreleased
 
+## v6.1228.4 — 2026-12-28
+
 - **Fixed `401 Unauthorized` when publishing to `*.app.workbuddy.host` share services.** WorkBuddy's hosted app gateway strips the standard `Authorization` request header before forwarding to the backend container; note.md now also sends `X-API-Key` on WorkBuddy private API requests and automatically retries once with `?api_key=...` on `401` (while keeping generated public document/image share links free of `api_key`). Note: the companion `Fcitx5 for Sumi` input method installer remains Apple Silicon-only on macOS.
 
 ## v6.1228.3 — 2026-12-28

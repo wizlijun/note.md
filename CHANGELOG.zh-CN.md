@@ -6,6 +6,8 @@
 
 ## 未发布
 
+## v6.1228.4 — 2026-12-28
+
 - **修复发布到 `*.app.workbuddy.host` 分享服务时返回 `401`（API Key 无效）的问题。** 由于 WorkBuddy 云端网关在转发请求时会剥离标准 `Authorization` 请求头，note.md 现会在 WorkBuddy 私有接口请求中同时附带 `X-API-Key` 头，并在收到 `401` 时自动携带 `?api_key=...` 重试一次（生成的公开文档与图片外链绝不包含 `api_key`）。说明：配套输入法 `Fcitx5 for Sumi` 安装包在 macOS 端目前仍仅支持 Apple Silicon。
 
 ## v6.1228.3 — 2026-12-28
