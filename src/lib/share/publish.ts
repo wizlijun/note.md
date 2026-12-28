@@ -64,17 +64,30 @@ export async function publishHtml(input: PublishHtmlInput): Promise<PublishHtmlR
   while (true) {
     attempts++
     try {
-      await post('/publish', {
-        slug: currentSlug,
-        edit_token: editToken,
-        html: input.html,
-        expires_in_seconds: expiresInSeconds,
-        metadata: {
-          original_filename: input.filename,
-          source_ext: input.filename.split('.').pop() ?? '',
-          src: input.src,
-        },
-      })
+      const payload = input.provider === 'workbuddy'
+        ? {
+            slug: currentSlug,
+            edit_token: editToken,
+            html_base64: encodeUtf8Base64(input.html),
+            expires_in_seconds: expiresInSeconds,
+            metadata: {
+              original_filename: input.filename,
+              source_ext: input.filename.split('.').pop() ?? '',
+              src: input.src,
+            },
+          }
+        : {
+            slug: currentSlug,
+            edit_token: editToken,
+            html: input.html,
+            expires_in_seconds: expiresInSeconds,
+            metadata: {
+              original_filename: input.filename,
+              source_ext: input.filename.split('.').pop() ?? '',
+              src: input.src,
+            },
+          }
+      await post('/publish', payload)
       break
     } catch (e) {
       if (e instanceof ShareError && e.kind === 'conflict' && !isUpdate && attempts < 3) {
@@ -101,6 +114,20 @@ export async function publishHtml(input: PublishHtmlInput): Promise<PublishHtmlR
   })
 
   return { url: shareUrl, slug: currentSlug, isUpdate }
+}
+
+/**
+ * Chunked UTF-8 → Base64 encoder that safely handles multi-megabyte HTML
+ * documents (up to 25 MB) without blowing the JS argument stack.
+ */
+export function encodeUtf8Base64(text: string): string {
+  const bytes = new TextEncoder().encode(text)
+  const CHUNK = 0x8000
+  const parts: string[] = []
+  for (let i = 0; i < bytes.length; i += CHUNK) {
+    parts.push(String.fromCharCode(...bytes.subarray(i, i + CHUNK)))
+  }
+  return btoa(parts.join(''))
 }
 
 function generateEditToken(): string {

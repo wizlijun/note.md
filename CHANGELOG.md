@@ -7,6 +7,8 @@ For the full commit history, see the git log.
 
 ## Unreleased
 
+- **WorkBuddy document publishing now encodes HTML as `html_base64` to avoid cloud WAF false positives.** When publishing to a WorkBuddy share service, note.md encodes the rendered HTML (including the reading-time beacon and any `<script>`/SQL code blocks in user documents) as chunked UTF-8 Base64 in `html_base64` instead of plain `html`, preventing `*.app.workbuddy.host` STGW WAF from blocking valid publishes with a CORS-less `403`. Cloudflare Worker publishing remains unchanged. Note: the companion `Fcitx5 for Sumi` input method installer remains Apple Silicon-only on macOS.
+
 ## v6.1228.4 — 2026-12-28
 
 - **Fixed `401 Unauthorized` when publishing to `*.app.workbuddy.host` share services.** WorkBuddy's hosted app gateway strips the standard `Authorization` request header before forwarding to the backend container; note.md now also sends `X-API-Key` on WorkBuddy private API requests and automatically retries once with `?api_key=...` on `401` (while keeping generated public document/image share links free of `api_key`). Note: the companion `Fcitx5 for Sumi` input method installer remains Apple Silicon-only on macOS.

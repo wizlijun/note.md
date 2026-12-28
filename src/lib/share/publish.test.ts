@@ -15,7 +15,7 @@ vi.mock('./slug', () => ({
   generateSlug: vi.fn(() => '2026-05-09-foo-XYZ'),
 }))
 
-import { publishHtml, vaultRelativeSrc } from './publish'
+import { encodeUtf8Base64, publishHtml, vaultRelativeSrc } from './publish'
 import { post } from './client'
 import * as records from './records'
 import { ShareError, type HtmlShareRecord } from './types'
@@ -114,6 +114,28 @@ describe('publishHtml', () => {
     })
     expect(second.isUpdate).toBe(true)
     expect(second.url).toBe(first.url)
+  })
+
+  it('sends UTF-8 html_base64 (not plain html) for WorkBuddy to avoid WAF XSS false positives', async () => {
+    ;(post as any).mockResolvedValue({})
+    const rawHtml = '<!doctype html><html><body><h1>中文测试</h1><script>alert(1)</script></body></html>'
+    await publishHtml({
+      path: '/waf.md', filename: 'waf.md', html: rawHtml,
+      baseUrl: 'https://notemd-share.app.workbuddy.host/?sharecode=N5VHNMXMUI',
+      provider: 'workbuddy',
+      defaultExpiry: '7d', slugRandomSuffix: true,
+      src: 'waf.md',
+    })
+    const body = (post as any).mock.calls[0][1]
+    expect(body.html).toBeUndefined()
+    expect(body.html_base64).toBe(encodeUtf8Base64(rawHtml))
+    expect(Buffer.from(body.html_base64, 'base64').toString('utf8')).toBe(rawHtml)
+  })
+
+  it('handles multi-megabyte HTML in encodeUtf8Base64 without stack overflow', () => {
+    const big = '中文' + 'A'.repeat(2 * 1024 * 1024)
+    const encoded = encodeUtf8Base64(big)
+    expect(Buffer.from(encoded, 'base64').toString('utf8')).toBe(big)
   })
 })
 
