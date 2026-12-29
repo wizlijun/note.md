@@ -1,7 +1,9 @@
 <script lang="ts">
+  import { onMount } from 'svelte'
   import { reportFileInputBlocked } from '../lib/file-input-feedback'
   import { tabs, activeId, activeTab, isDirty, activate, activateHome, closeTab, closeTabs } from '../lib/tabs.svelte'
-  import { formFactor } from '../lib/platform.svelte'
+  import { formFactor, platform, type Platform } from '../lib/platform.svelte'
+  import { copyAbsolutePath, revealInFileManagerLabelKey, revealPathInFileManager } from '../lib/file-path-actions'
   import { confirmDirtyClose, showError } from '../lib/dialogs'
   import { t } from '../lib/i18n/store.svelte'
   import ModeToggle from './ModeToggle.svelte'
@@ -33,6 +35,11 @@
     return isMirroredSource(path)
   }
 
+  let currentPlatform = $state<Platform>('macos')
+  onMount(() => {
+    void platform().then((p) => { currentPlatform = p })
+  })
+
   // Right-click context menu state.
   type CloseAction = 'close' | 'close-left' | 'close-all'
   type CtxState = {
@@ -40,9 +47,10 @@
     x: number
     y: number
     tabId: string | null
+    filePath: string
     items: { item: CollectedItem; enabled: boolean }[]
   }
-  let ctx = $state<CtxState>({ open: false, x: 0, y: 0, tabId: null, items: [] })
+  let ctx = $state<CtxState>({ open: false, x: 0, y: 0, tabId: null, filePath: '', items: [] })
   const closeActions = [
     { id: 'close', label: 'common.close' },
     { id: 'close-left', label: 'tabBar.closeLeft' },
@@ -89,14 +97,29 @@
       ctxObj.settings = getPluginScopedAll(item.pluginId)
       return { item, enabled: evaluateEnabled(item, ctxObj) }
     })
+    const tab = tabs.find((t) => t.id === tabId)
     // First, switch the active tab so dispatch builds the snapshot from the
     // right tab. (Plugin commands use activeTab() inside dispatch.)
     activate(tabId)
-    ctx = { open: true, x: e.clientX, y: e.clientY, tabId, items }
+    ctx = { open: true, x: e.clientX, y: e.clientY, tabId, filePath: tab?.filePath ?? '', items }
   }
 
   function closeCtxMenu() {
-    ctx = { open: false, x: 0, y: 0, tabId: null, items: [] }
+    ctx = { open: false, x: 0, y: 0, tabId: null, filePath: '', items: [] }
+  }
+
+  async function onCopyPath() {
+    const filePath = ctx.filePath
+    closeCtxMenu()
+    if (!filePath) return
+    await copyAbsolutePath(filePath)
+  }
+
+  async function onRevealPath() {
+    const filePath = ctx.filePath
+    closeCtxMenu()
+    if (!filePath) return
+    await revealPathInFileManager(filePath)
   }
 
   function canCloseLeft(tabId: string | null): boolean {
@@ -214,6 +237,31 @@
           {t(action.label)}
         </button>
       {/each}
+      <div class="menu-sep" role="separator"></div>
+      <button
+        type="button"
+        role="menuitem"
+        data-tab-path-action="copy-path"
+        class="tab-ctx-item menu-row"
+        class:disabled={!ctx.filePath}
+        disabled={!ctx.filePath}
+        onclick={onCopyPath}
+      >
+        {t('filePath.copyPath')}
+      </button>
+      {#if currentPlatform !== 'ios'}
+        <button
+          type="button"
+          role="menuitem"
+          data-tab-path-action="reveal"
+          class="tab-ctx-item menu-row"
+          class:disabled={!ctx.filePath}
+          disabled={!ctx.filePath}
+          onclick={onRevealPath}
+        >
+          {t(revealInFileManagerLabelKey(currentPlatform))}
+        </button>
+      {/if}
       {#if ctx.items.length > 0}<div class="menu-sep" role="separator"></div>{/if}
       {#each ctx.items as { item, enabled } (item.id)}
         <button

@@ -7,6 +7,8 @@ For the full commit history, see the git log.
 
 ## Unreleased
 
+- **Added "Copy Full Path" and "Reveal in Finder" (File Explorer on Windows / File Manager on Linux) to the file tab right-click menu**, and added "Copy Full Path" alongside reveal in the sidebar folder tree context menu. Unsaved untitled tabs disable path actions automatically.
+
 ## v6.1228.5 — 2026-12-28
 
 - **WorkBuddy document publishing now encodes HTML as `html_base64` to avoid cloud WAF false positives.** When publishing to a WorkBuddy share service, note.md encodes the rendered HTML (including the reading-time beacon and any `<script>`/SQL code blocks in user documents) as chunked UTF-8 Base64 in `html_base64` instead of plain `html`, preventing `*.app.workbuddy.host` STGW WAF from blocking valid publishes with a CORS-less `403`. Cloudflare Worker publishing remains unchanged. Note: the companion `Fcitx5 for Sumi` input method installer remains Apple Silicon-only on macOS.

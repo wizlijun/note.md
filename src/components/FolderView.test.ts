@@ -16,11 +16,17 @@ const mocked = vi.hoisted(() => {
     remove: vi.fn(async (_path: string) => {}),
     refresh: vi.fn(async () => {}),
     showError: vi.fn(),
+    copyAbsolutePath: vi.fn(async () => {}),
   }
 })
 vi.mock('@tauri-apps/plugin-dialog', () => ({ ask: mocked.ask }))
 vi.mock('../lib/tabs.svelte', () => ({ openFile: vi.fn(), updateTabPath: vi.fn(), deleteFileFromFolder: mocked.remove }))
 vi.mock('../lib/dialogs', () => ({ showError: mocked.showError }))
+vi.mock('../lib/platform.svelte', () => ({ platform: async () => 'macos' }))
+vi.mock('../lib/file-path-actions', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../lib/file-path-actions')>()
+  return { ...actual, copyAbsolutePath: mocked.copyAbsolutePath }
+})
 vi.mock('../lib/outline/rename-pair', () => ({ planRename: vi.fn(), executeRename: vi.fn() }))
 vi.mock('../lib/side-panel/registry.svelte', () => ({
   setSideVisible: vi.fn(), sideShownViews: () => [], sideActiveView: () => null, setActiveView: vi.fn(),
@@ -140,5 +146,22 @@ describe('FolderView delete context menu', () => {
     deleteButton().click()
     await vi.waitFor(() => expect(mocked.showError).toHaveBeenCalledWith('Error: dialog unavailable'))
     expect(mocked.remove).not.toHaveBeenCalled()
+  })
+
+  it('copies the absolute path for files and folders from the tree context menu', async () => {
+    await openMenu('first.md')
+    const copyBtn = document.querySelector<HTMLButtonElement>('[data-folder-action="copy-path"]')!
+    expect(copyBtn.textContent?.trim()).toBe('复制绝对路径')
+    expect(copyBtn.matches('.menu-panel .menu-row')).toBe(true)
+    copyBtn.click()
+    await tick()
+    expect(mocked.copyAbsolutePath).toHaveBeenCalledExactlyOnceWith('/vault/first.md')
+    expect(document.querySelector('.node-ctx-menu')).toBeNull()
+
+    mocked.copyAbsolutePath.mockClear()
+    await openMenu('folder')
+    document.querySelector<HTMLButtonElement>('[data-folder-action="copy-path"]')!.click()
+    await tick()
+    expect(mocked.copyAbsolutePath).toHaveBeenCalledExactlyOnceWith('/vault/folder')
   })
 })

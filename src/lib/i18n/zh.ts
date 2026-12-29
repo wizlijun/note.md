@@ -433,6 +433,12 @@ export const zh: Record<keyof Messages, string> = {
   'tabBar.modified': '已修改',
   'tabBar.closeLeft': '关闭左侧',
   'tabBar.closeAll': '关闭所有',
+  'filePath.copyPath': '复制绝对路径',
+  'filePath.copied': '✅ 已复制绝对路径',
+  'filePath.copyFailed': '❌ 复制路径失败',
+  'filePath.revealExplorer': '在资源管理器中显示',
+  'filePath.revealFileManager': '在文件管理器中显示',
+  'filePath.revealFailed': '❌ 打开文件位置失败',
   'syncMark.tooltip': '↔ 始终编辑源 md · 已同步到 vault',
 
   // Plugins settings

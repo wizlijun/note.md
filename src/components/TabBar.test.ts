@@ -15,6 +15,7 @@ const mocked = vi.hoisted(() => {
   return {
     tabs,
     activeId,
+    os: 'macos' as 'macos' | 'windows' | 'linux' | 'ios',
     pluginRuntime: { manifests: [] as any[] },
     dispatchPlugin: vi.fn(async () => {}),
     activateHome: vi.fn(async () => { activeId.value = null }),
@@ -22,6 +23,8 @@ const mocked = vi.hoisted(() => {
     closeTab: vi.fn(async () => true),
     closeTabs: vi.fn(async () => true),
     confirmDirtyClose: vi.fn(async () => 'discard' as const),
+    copyAbsolutePath: vi.fn(async () => {}),
+    revealPathInFileManager: vi.fn(async () => {}),
   }
 })
 
@@ -39,8 +42,16 @@ vi.mock('../lib/tabs.svelte', () => ({
 }))
 vi.mock('../lib/platform.svelte', () => ({
   formFactor: { value: 'desktop' },
-  platform: async () => 'macos',
+  platform: async () => mocked.os,
 }))
+vi.mock('../lib/file-path-actions', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../lib/file-path-actions')>()
+  return {
+    ...actual,
+    copyAbsolutePath: mocked.copyAbsolutePath,
+    revealPathInFileManager: mocked.revealPathInFileManager,
+  }
+})
 vi.mock('../lib/dialogs', () => ({ confirmDirtyClose: mocked.confirmDirtyClose }))
 vi.mock('../lib/plugins/runtime.svelte', () => ({ pluginRuntime: mocked.pluginRuntime, dispatchPluginCommand: mocked.dispatchPlugin }))
 vi.mock('../lib/settings.svelte', () => ({ getPluginScopedAll: () => ({}), pluginScopedVersion: { value: 0 } }))
@@ -74,6 +85,9 @@ describe('TabBar close context menu', () => {
     mocked.closeTab.mockClear()
     mocked.closeTabs.mockClear()
     mocked.confirmDirtyClose.mockClear()
+    mocked.copyAbsolutePath.mockClear()
+    mocked.revealPathInFileManager.mockClear()
+    mocked.os = 'macos'
     i18n.locale = 'zh'
     component = mount(TabBar, { target: document.body })
   })
@@ -179,6 +193,78 @@ describe('TabBar close context menu', () => {
     expect(document.querySelector('.bar')).not.toBeNull()
     expect(document.querySelector('[data-home-tab]')).toBeNull()
     expect(document.querySelector('.right')).not.toBeNull()
+  })
+
+  it('copies the absolute path and reveals the file in Finder from the tab context menu', async () => {
+    openMenu(0)
+    await tick()
+
+    const copyBtn = document.querySelector<HTMLButtonElement>('[data-tab-path-action="copy-path"]')!
+    const revealBtn = document.querySelector<HTMLButtonElement>('[data-tab-path-action="reveal"]')!
+    expect(copyBtn.textContent?.trim()).toBe('复制绝对路径')
+    expect(revealBtn.textContent?.trim()).toBe('在访达中显示')
+    expect(copyBtn.matches('.menu-panel .menu-row')).toBe(true)
+    expect(revealBtn.matches('.menu-panel .menu-row')).toBe(true)
+    expect(copyBtn.disabled).toBe(false)
+    expect(revealBtn.disabled).toBe(false)
+
+    copyBtn.click()
+    await tick()
+    expect(mocked.copyAbsolutePath).toHaveBeenCalledExactlyOnceWith('/vault/a.md')
+    expect(document.querySelector('.tab-ctx-menu')).toBeNull()
+
+    openMenu(2)
+    await tick()
+    document.querySelector<HTMLButtonElement>('[data-tab-path-action="reveal"]')!.click()
+    await tick()
+    expect(mocked.revealPathInFileManager).toHaveBeenCalledExactlyOnceWith('/vault/c.md')
+  })
+
+  it('disables path actions for unsaved untitled tabs', async () => {
+    await unmount(component!); component = undefined
+    mocked.tabs.push({
+      id: 'u', filePath: '', title: 'Untitled', mode: 'rich', kind: 'markdown',
+      currentContent: '', initialContent: '',
+    })
+    component = mount(TabBar, { target: document.body })
+    await tick()
+
+    openMenu(3)
+    await tick()
+    expect(document.querySelector<HTMLButtonElement>('[data-tab-path-action="copy-path"]')?.disabled).toBe(true)
+    expect(document.querySelector<HTMLButtonElement>('[data-tab-path-action="reveal"]')?.disabled).toBe(true)
+    mocked.tabs.pop()
+  })
+
+  it('uses OS-native reveal labels on Windows/Linux and hides reveal on iOS', async () => {
+    await unmount(component!); component = undefined
+    mocked.os = 'windows'
+    component = mount(TabBar, { target: document.body })
+    await vi.waitFor(async () => {
+      openMenu(0)
+      await tick()
+      expect(document.querySelector<HTMLButtonElement>('[data-tab-path-action="reveal"]')?.textContent?.trim()).toBe('在资源管理器中显示')
+    })
+
+    await unmount(component!); component = undefined
+    mocked.os = 'linux'
+    component = mount(TabBar, { target: document.body })
+    await vi.waitFor(async () => {
+      openMenu(0)
+      await tick()
+      expect(document.querySelector<HTMLButtonElement>('[data-tab-path-action="reveal"]')?.textContent?.trim()).toBe('在文件管理器中显示')
+    })
+
+    await unmount(component!); component = undefined
+    mocked.os = 'ios'
+    formFactor.value = 'tablet'
+    component = mount(TabBar, { target: document.body })
+    await vi.waitFor(async () => {
+      openMenu(0)
+      await tick()
+      expect(document.querySelector<HTMLButtonElement>('[data-tab-path-action="copy-path"]')).not.toBeNull()
+      expect(document.querySelector<HTMLButtonElement>('[data-tab-path-action="reveal"]')).toBeNull()
+    })
   })
 
 })

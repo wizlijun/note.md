@@ -431,6 +431,12 @@ export const de: Record<keyof Messages, string> = {
   'tabBar.modified': 'geändert',
   'tabBar.closeLeft': 'Tabs links schließen',
   'tabBar.closeAll': 'Alle Tabs schließen',
+  'filePath.copyPath': 'Vollständigen Pfad kopieren',
+  'filePath.copied': '✅ Vollständigen Pfad kopiert',
+  'filePath.copyFailed': '❌ Pfad konnte nicht kopiert werden',
+  'filePath.revealExplorer': 'Im Datei-Explorer anzeigen',
+  'filePath.revealFileManager': 'Im Dateimanager anzeigen',
+  'filePath.revealFailed': '❌ Dateispeicherort konnte nicht geöffnet werden',
   'syncMark.tooltip': '↔ Es wird immer die Quelldatei bearbeitet · mit dem Vault synchronisiert',
 
   // Plugins settings

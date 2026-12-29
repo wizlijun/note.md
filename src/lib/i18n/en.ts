@@ -438,6 +438,12 @@ export const en = {
   'tabBar.modified': 'modified',
   'tabBar.closeLeft': 'Close Tabs to the Left',
   'tabBar.closeAll': 'Close All Tabs',
+  'filePath.copyPath': 'Copy Full Path',
+  'filePath.copied': '✅ Full path copied',
+  'filePath.copyFailed': '❌ Failed to copy path',
+  'filePath.revealExplorer': 'Reveal in File Explorer',
+  'filePath.revealFileManager': 'Show in File Manager',
+  'filePath.revealFailed': '❌ Failed to reveal file',
   'syncMark.tooltip': '↔ Always editing the source file · synced to the vault',
 
   // Plugins settings

@@ -7,7 +7,9 @@
   } from '../lib/folder-view.svelte'
   import { setSideVisible } from '../lib/side-panel/registry.svelte'
   import { t } from '../lib/i18n/store.svelte'
-  import { tick } from 'svelte'
+  import { onMount, tick } from 'svelte'
+  import { platform, type Platform } from '../lib/platform.svelte'
+  import { copyAbsolutePath, revealInFileManagerLabelKey } from '../lib/file-path-actions'
   import { openFile, updateTabPath, deleteFileFromFolder, type Tab } from '../lib/tabs.svelte'
   import { ask } from '@tauri-apps/plugin-dialog'
   import { showError } from '../lib/dialogs'
@@ -72,6 +74,11 @@
     if (e.key === 'Escape') { cancelSearch() }
   }
 
+  let currentPlatform = $state<Platform>('macos')
+  onMount(() => {
+    void platform().then((p) => { currentPlatform = p })
+  })
+
   // Right-click context menu for a tree node.
   type CtxState = { open: boolean; x: number; y: number; entry: FolderEntry | null }
   let ctx = $state<CtxState>({ open: false, x: 0, y: 0, entry: null })
@@ -88,6 +95,12 @@
     closeCtxMenu()
     if (!path) return
     try { await revealInFinder(path) } catch (e) { showError(String(e)) }
+  }
+  async function copyPathCtx() {
+    const path = ctx.entry?.path
+    closeCtxMenu()
+    if (!path) return
+    await copyAbsolutePath(path)
   }
   async function pinCtx() {
     const entry = ctx.entry
@@ -272,8 +285,13 @@
 
 {#if ctx.open}
   <div class="node-ctx-menu menu-panel" role="menu" style="left: {ctx.x}px; top: {ctx.y}px">
-    <button type="button" role="menuitem" class="node-ctx-item menu-row" onclick={revealCtx}>
-      {t('folderView.reveal')}
+    {#if currentPlatform !== 'ios'}
+      <button type="button" role="menuitem" class="node-ctx-item menu-row" onclick={revealCtx}>
+        {t(revealInFileManagerLabelKey(currentPlatform))}
+      </button>
+    {/if}
+    <button type="button" role="menuitem" data-folder-action="copy-path" class="node-ctx-item menu-row" onclick={copyPathCtx}>
+      {t('filePath.copyPath')}
     </button>
     <button type="button" role="menuitem" class="node-ctx-item menu-row" onclick={pinCtx}>
       {ctx.entry?.pinned ? t('folderView.unpin') : t('folderView.pin')}

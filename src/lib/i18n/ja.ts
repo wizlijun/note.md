@@ -433,6 +433,12 @@ export const ja: Record<keyof Messages, string> = {
   'tabBar.modified': '変更あり',
   'tabBar.closeLeft': '左側のタブを閉じる',
   'tabBar.closeAll': 'すべてのタブを閉じる',
+  'filePath.copyPath': '絶対パスをコピー',
+  'filePath.copied': '✅ 絶対パスをコピーしました',
+  'filePath.copyFailed': '❌ パスのコピーに失敗しました',
+  'filePath.revealExplorer': 'エクスプローラーで表示',
+  'filePath.revealFileManager': 'ファイルマネージャーで表示',
+  'filePath.revealFailed': '❌ ファイルの場所を開けませんでした',
   'syncMark.tooltip': '↔ 常に元ファイルを編集中 · Vault に同期済み',
 
   // Plugins settings
