@@ -7,6 +7,8 @@ For the full commit history, see the git log.
 
 ## Unreleased
 
+## v6.1229.1 — 2026-12-29
+
 - **Added "Copy Full Path" and "Reveal in Finder" (File Explorer on Windows / File Manager on Linux) to the file tab right-click menu**, and added "Copy Full Path" alongside reveal in the sidebar folder tree context menu. Unsaved untitled tabs disable path actions automatically.
 
 ## v6.1228.5 — 2026-12-28
