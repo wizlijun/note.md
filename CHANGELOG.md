@@ -7,6 +7,8 @@ For the full commit history, see the git log.
 
 ## Unreleased
 
+## v7.102.1 — 2027-01-02
+
 - **Pressing `Cmd+W` (macOS) / `Ctrl+W` (Windows & Linux) on the Home screen now hides the main window instead of doing nothing**, keeping note.md resident in memory so it reopens instantly from the Dock or tray without needing `Cmd+Q` / Quit. When Settings or Project Share is open on Home, `Cmd+W` / `Ctrl+W` closes the modal first, and secondary windows never accidentally hide an unfocused main window. Note: the companion `Fcitx5 for Sumi` input method installer remains Apple Silicon-only on macOS.
 
 ## v6.1229.1 — 2026-12-29
