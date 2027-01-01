@@ -47,10 +47,29 @@ export async function cmdPrint(): Promise<void> {
 
 export async function cmdCloseActive(): Promise<void> {
   const t = activeTab()
-  if (!t) return
-  try { await closeTab(t.id, confirmDirtyClose) } catch (error) {
-    if (!reportFileInputBlocked(error)) void showError(String(error))
+  if (t) {
+    try { await closeTab(t.id, confirmDirtyClose) } catch (error) {
+      if (!reportFileInputBlocked(error)) void showError(String(error))
+    }
+    return
   }
+  const { isIOS } = await import('./platform.svelte')
+  if (await isIOS()) return
+  const { getCurrentWindow } = await import('@tauri-apps/api/window')
+  const win = getCurrentWindow()
+  // Ignore menu-event broadcasts triggered while a secondary window has focus.
+  if (!await win.isFocused().catch(() => false)) return
+  if (uiState.showSettings) {
+    closeSettings()
+    return
+  }
+  if (uiState.showProjectShare) {
+    uiState.showProjectShare = false
+    return
+  }
+  const { flushHomeContent } = await import('./home-content/store.svelte')
+  await flushHomeContent().catch((error) => console.warn('[home-content] hide:', error))
+  await win.hide()
 }
 
 export async function cmdNewCanvas(): Promise<void> {
@@ -76,7 +95,7 @@ export async function cmdSyncToVault(): Promise<void> {
   await syncCurrentToVault()
 }
 
-import { openSettings, openProjectShare } from './ui-state.svelte'
+import { uiState, openSettings, closeSettings, openProjectShare } from './ui-state.svelte'
 
 export async function cmdProjectShare(): Promise<void> {
   const { isIOS } = await import('./platform.svelte')
